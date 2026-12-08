@@ -2,7 +2,7 @@ export type Tone = 'neutral' | 'good' | 'warn' | 'bad' | 'accent';
 
 export const toneClasses: Record<Tone, string> = {
 	neutral: 'bg-subtle text-muted border-line',
-	good: 'bg-brand/20 text-good border-brand/60',
+	good: 'bg-brand/10 text-good border-brand/30',
 	warn: 'bg-sun/25 text-warn border-sun',
 	bad: 'bg-coral/15 text-bad border-coral/40',
 	accent: 'bg-fill text-ink border-line'

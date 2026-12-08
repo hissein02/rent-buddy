@@ -5,15 +5,15 @@
 @tailwind utilities;
 
 /*
- * Palette: Yellow Green #bdd358, Pale Amber #e5e059, Lobster Pink #e5625e,
- * Rosy Granite #999799, White. The brights are fills with dark text on them;
- * where a hue has to be read as text on white, a darker step of it is used.
+ * Green #15994E (the logo's), Pale Amber #e5e059, Lobster Pink #e5625e,
+ * Rosy Granite #999799, White. Where a hue has to be read as small text, a
+ * darker step of it (light theme) or a lighter one (dark theme) is used.
  * Colours are RGB channels so Tailwind can apply opacity.
  */
 :root {
 	color-scheme: light;
-	--brand: 189 211 88;
-	--on-brand: 31 36 8;
+	--brand: 21 153 78;
+	--on-brand: 255 255 255;
 	--sun: 229 224 89;
 	--coral: 229 98 94;
 	--on-coral: 42 8 7;
@@ -26,9 +26,9 @@
 	--line: 228 226 228;
 	--ink: 32 30 32;
 	--muted: 107 105 107; /* Rosy Granite, darkened to read */
-	--accent: 84 99 22; /* Yellow Green as text */
-	--chart: 128 150 36;
-	--good: 76 92 14;
+	--accent: 15 118 60; /* the green as text */
+	--chart: 21 153 78;
+	--good: 13 104 52;
 	--warn: 108 98 0;
 	--bad: 178 48 44;
 }
@@ -43,9 +43,9 @@
 	--line: 53 51 53;
 	--ink: 242 241 242;
 	--muted: 153 151 153;
-	--accent: 189 211 88;
-	--chart: 189 211 88;
-	--good: 189 211 88;
+	--accent: 70 196 126;
+	--chart: 31 170 91;
+	--good: 84 210 140;
 	--warn: 229 224 89;
 	--bad: 255 134 130;
 }
