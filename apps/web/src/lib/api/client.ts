@@ -142,6 +142,17 @@ export const api = {
 	},
 
 	// Auth
+	/** First launch: is there still no account, and is a setup code asked for? */
+	setupStatus: () => apiFetch<{ needed: boolean; code_required: boolean }>('/auth/setup/'),
+
+	/** Create the first admin and sign in. */
+	setup: (data: Record<string, string>) =>
+		apiFetch<{ access: string; refresh: string }>(
+			'/auth/setup/',
+			{ method: 'POST', body: JSON.stringify(data) },
+			false
+		).then((tokens) => setTokens(tokens.access, tokens.refresh)),
+
 	login: (username: string, password: string, rememberMe = false) =>
 		apiFetch<{ access: string; refresh: string }>(
 			'/auth/login/',

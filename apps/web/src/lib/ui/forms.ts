@@ -20,6 +20,8 @@ export type Field = {
 	options?: Option[];
 	required?: boolean;
 	half?: boolean;
+	/** For number fields that may have a fraction. */
+	decimals?: boolean;
 	hint?: string;
 	placeholder?: string;
 	minlength?: number;

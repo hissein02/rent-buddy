@@ -40,7 +40,12 @@ def get_or_create_rent_due(lease: Lease, period_start: date, actor) -> Invoice:
 
 
 def mark_paid(
-    invoice: Invoice, actor, payment_date: date, payment_method: str, amount: Decimal | None = None
+    invoice: Invoice,
+    actor,
+    payment_date: date,
+    payment_method: str,
+    amount: Decimal | None = None,
+    notes: str = "",
 ):
     """Record money received for a rent period (the whole balance by default)."""
     with transaction.atomic():
@@ -58,7 +63,7 @@ def mark_paid(
             currency=invoice.currency,
             payment_date=payment_date,
             payment_method=payment_method,
-            notes="",
+            notes=notes,
             actor=actor,
         )
         allocate(payment, invoice, amount, actor)

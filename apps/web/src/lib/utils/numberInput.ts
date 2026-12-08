@@ -21,3 +21,6 @@ export function groupNumber(plain: string, style: NumberStyle): string {
 	const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
 	return fraction === undefined ? grouped : grouped + decimal + fraction;
 }
+
+/** The whole part of a plain number string: rounds down what was typed. */
+export const wholePart = (plain: string) => plain.split('.')[0];

@@ -54,7 +54,7 @@ class Property(models.Model):
     address_line1 = models.CharField(max_length=200)
     address_line2 = models.CharField(max_length=200, blank=True)
     city = models.CharField(max_length=100)
-    country = models.CharField(max_length=100, default="Cameroon")
+    country = models.CharField(max_length=100, blank=True)
     postal_code = models.CharField(max_length=20, blank=True)
     description = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -69,14 +69,8 @@ class Property(models.Model):
 
     @property
     def full_address(self):
-        parts = [self.address_line1]
-        if self.address_line2:
-            parts.append(self.address_line2)
-        parts.append(self.city)
-        if self.postal_code:
-            parts.append(self.postal_code)
-        parts.append(self.country)
-        return ", ".join(parts)
+        parts = [self.address_line1, self.address_line2, self.city, self.postal_code, self.country]
+        return ", ".join(part for part in parts if part)
 
 
 class UnitType(models.TextChoices):

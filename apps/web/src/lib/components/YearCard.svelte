@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
+	import { get } from 'svelte/store';
 	import { api } from '$lib/api/client';
 	import type { YearlyRent } from '$lib/api/types';
+	import { currentUser } from '$lib/stores/auth';
 	import RentChart from '$lib/components/RentChart.svelte';
 	import Segmented from '$lib/ui/Segmented.svelte';
 	import Skeleton from '$lib/ui/Skeleton.svelte';
@@ -15,7 +17,7 @@
 
 	let year = $state(thisYear);
 	let data = $state.raw<YearlyRent | null>(null);
-	let currency = $state('XAF');
+	let currency = $state<string>(get(currentUser)?.default_currency ?? 'USD');
 	let loading = $state(false);
 	let error = $state('');
 
@@ -43,7 +45,7 @@
 	const series = $derived(data?.series.find((s) => s.currency === currency));
 	const share = $derived(
 		series && Number(series.expected)
-			? Math.round((Number(series.collected) / Number(series.expected)) * 100)
+			? Math.floor((Number(series.collected) / Number(series.expected)) * 100)
 			: 0
 	);
 </script>

@@ -1,6 +1,7 @@
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.utils import timezone
 
+from .models import SYSTEM_USERNAME, User
 from .sessions import end_sessions
 
 
@@ -28,3 +29,29 @@ def delete_account(user) -> None:
     user.deleted_at = timezone.now()
     user.set_unusable_password()
     user.save()
+
+
+def system_user() -> User:
+    """The author of records no person made, such as demo data. Cannot sign in."""
+    user = User.objects.filter(username=SYSTEM_USERNAME).first()
+    if user is None:
+        user = User(username=SYSTEM_USERNAME, is_active=False)
+        user.set_unusable_password()
+        user.save()
+    return user
+
+
+def setup_needed() -> bool:
+    """True until the first account exists. Deactivated accounts count too, so
+    setup can never reopen on a running installation."""
+    return not User.objects.exclude(username=SYSTEM_USERNAME).exists()
+
+
+@transaction.atomic
+def create_first_admin(**details) -> User:
+    # Two people submitting at once must not both get an admin account.
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(%s)", [727_001])
+    if not setup_needed():
+        raise PermissionError("Setup has already been completed.")
+    return User.objects.create_superuser(**details)

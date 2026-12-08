@@ -2,7 +2,7 @@
 	import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from 'chart.js';
 	import { t } from 'svelte-i18n';
 	import { resolvedTheme } from '$lib/preferences';
-	import { formatCompact, formatCurrency, formatMonth } from '$lib/utils/format';
+	import { formatNumber, formatCurrency, formatMonth } from '$lib/utils/format';
 
 	Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
 
@@ -89,7 +89,7 @@
 						stacked: true,
 						border: { display: false },
 						grid: { color: color('line') },
-						ticks: { color: color('muted'), maxTicksLimit: 5, callback: (v) => formatCompact(v) }
+						ticks: { color: color('muted'), maxTicksLimit: 5, callback: (v) => formatNumber(v) }
 					}
 				}
 			}

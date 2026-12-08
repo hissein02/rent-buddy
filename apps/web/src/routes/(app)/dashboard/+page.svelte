@@ -4,6 +4,7 @@
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type { CurrencyAmount, DashboardKPI } from '$lib/api/types';
+	import { currentUser } from '$lib/stores/auth';
 	import PaymentSheet, { type RentDue } from '$lib/components/PaymentSheet.svelte';
 	import YearCard from '$lib/components/YearCard.svelte';
 	import Empty from '$lib/ui/Empty.svelte';
@@ -29,17 +30,19 @@
 	const money = (rows: CurrencyAmount[]) =>
 		rows.length
 			? rows.map((r) => formatCurrency(r.amount, r.currency)).join(' · ')
-			: formatCurrency(0, 'XAF');
+			: formatCurrency(0, $currentUser?.default_currency ?? 'USD');
 
+	// The progress bar follows the main currency of the month.
+	const main = $derived(data?.expected_this_month[0]?.currency);
 	const total = (rows: CurrencyAmount[]) =>
-		Number(rows.find((r) => r.currency === 'XAF')?.amount ?? 0);
+		Number(rows.find((r) => r.currency === main)?.amount ?? 0);
 	const share = $derived(
 		data && total(data.expected_this_month)
-			? Math.round((total(data.collected_this_month) / total(data.expected_this_month)) * 100)
+			? Math.floor((total(data.collected_this_month) / total(data.expected_this_month)) * 100)
 			: 0
 	);
 	const occupancy = $derived(
-		data?.total_units ? Math.round((data.occupied_units / data.total_units) * 100) : 0
+		data?.total_units ? Math.floor((data.occupied_units / data.total_units) * 100) : 0
 	);
 
 	// How long the oldest unpaid rent has been late. Not a count of payments: one

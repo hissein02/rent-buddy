@@ -29,18 +29,22 @@
 	let amount = $state('');
 	let date = $state(today());
 	let method = $state('cash');
+	let notes = $state('');
 	let saving = $state(false);
 	let error = $state('');
 	// Kept while the sheet animates out.
 	let shown = $state.raw<RentDue | null>(null);
 
 	const balance = $derived(shown ? shown.amount - shown.paid : 0);
+	// Whether what is typed clears the rent, which the button then says.
+	const settles = $derived(balance > 0 && Number(amount) >= balance);
 
 	$effect(() => {
 		if (!rent) return;
 		shown = rent;
 		amount = String(rent.amount - rent.paid);
 		date = today();
+		notes = '';
 		error = '';
 	});
 
@@ -66,7 +70,14 @@
 			? { invoice_id: shown.invoice_id }
 			: { lease_id: shown.lease_id, period_start: shown.period_start };
 		run(
-			() => api.rent.markPaid({ ...target, amount, payment_date: date, payment_method: method }),
+			() =>
+				api.rent.markPaid({
+					...target,
+					amount,
+					payment_date: date,
+					payment_method: method,
+					notes: notes.trim()
+				}),
 			$t('ui.paymentRecorded')
 		);
 	}
@@ -125,6 +136,14 @@
 						options={methods.map((m) => ({ value: m, label: $t(`rent.methods.${m}`) }))}
 					/>
 				</div>
+				<div class="col-span-2">
+					<label class="label" for="pay-notes">
+						{$t('common.notes')}
+						<span class="font-normal text-muted">({$t('common.optional')})</span>
+					</label>
+					<textarea id="pay-notes" class="input" rows="2" maxlength="1000" bind:value={notes}
+					></textarea>
+				</div>
 			</form>
 		{/if}
 		{#if error}<p role="alert" class="mt-3 text-sm text-bad">{error}</p>{/if}
@@ -143,7 +162,10 @@
 				form="payment-form"
 				disabled={saving || !(Number(amount) > 0) || !date}
 			>
-				{$t('rent.markPaid')}
+				<span class="flex flex-col items-center leading-tight">
+					{$t('rent.record')}
+					{#if settles}<span class="text-[11px] font-normal">{$t('rent.settles')}</span>{/if}
+				</span>
 			</button>
 		{/if}
 	{/snippet}

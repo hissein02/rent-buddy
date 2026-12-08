@@ -8,6 +8,7 @@
 	import PasswordSheet from '$lib/components/PasswordSheet.svelte';
 	import SettingsSection from '$lib/components/SettingsSection.svelte';
 	import { savePreferences } from '$lib/preferences';
+	import { CURRENCIES } from '$lib/utils/currencies';
 	import { groupNumber } from '$lib/utils/numberInput';
 	import { brand, currentUser, setUser } from '$lib/stores/auth';
 	import { readErrors, type Field, type FieldErrors, type Values } from '$lib/ui/forms';
@@ -113,16 +114,31 @@
 				/>
 			</div>
 			<div>
+				<p class="label">{$t('settings.currency')}</p>
+				<Segmented
+					bind:value={
+						() => $currentUser?.default_currency ?? 'USD',
+						(v) => choose({ default_currency: v as Preferences['default_currency'] })
+					}
+					label={$t('settings.currency')}
+					options={CURRENCIES.map((c) => ({
+						value: c.value,
+						label: c.value === 'XAF' ? 'FCFA' : c.value
+					}))}
+				/>
+				<p class="mt-1 text-[13px] text-muted">{$t('settings.currencyHint')}</p>
+			</div>
+			<div>
 				<p class="label">{$t('settings.startPage')}</p>
 				<Segmented
 					bind:value={
-						() => $currentUser?.start_page ?? 'schedule',
+						() => $currentUser?.start_page ?? 'dashboard',
 						(v) => choose({ start_page: v as Preferences['start_page'] })
 					}
 					label={$t('settings.startPage')}
 					options={[
-						{ value: 'schedule', label: $t('nav.schedule') },
-						{ value: 'dashboard', label: $t('nav.dashboard') }
+						{ value: 'dashboard', label: $t('nav.dashboard') },
+						{ value: 'schedule', label: $t('nav.schedule') }
 					]}
 				/>
 			</div>

@@ -33,7 +33,7 @@
 			options: types.map((v) => ({ value: v, label: $t(`units.${v}`) }))
 		},
 		{ key: 'floor', label: $t('units.floor'), type: 'number', half: true },
-		{ key: 'surface_area', label: $t('units.area'), type: 'number', half: true },
+		{ key: 'surface_area', label: $t('units.area'), type: 'number', decimals: true, half: true },
 		{ key: 'is_active', label: $t('common.active'), type: 'toggle' },
 		{ key: 'description', label: $t('common.description'), type: 'textarea' }
 	]);

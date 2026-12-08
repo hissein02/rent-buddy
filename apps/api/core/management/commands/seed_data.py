@@ -1,17 +1,120 @@
 """
-Seed command: python manage.py seed_data
-Creates demo data for development: 2 owners, 3 properties, 10 units, 5 tenants, 5 active leases.
+python manage.py seed_data
+
+Demo owners, properties, units, tenants, leases, rent and payments, in US dollars.
+Creates no accounts that can sign in.
 """
 
-import random
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
-from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-User = get_user_model()
+from audit.models import AuditLog
+from billing.models import Allocation, Invoice, Payment, PaymentMethod
+from billing.services.invoice_service import generate_invoice
+from billing.services.rent_service import mark_paid
+from core.money import whole
+from core.services import system_user
+from portfolio.models import Owner, Property, Unit
+from reports.services import _iter_billing_periods
+from tenants.models import Currency, Lease, LeaseStatus, Tenant
+
+OWNERS = {
+    "parker": {"first_name": "May", "last_name": "Parker", "email": "may.parker@example.com"},
+    "lexcorp": {"company_name": "LexCorp", "email": "rentals@lexcorp.example.com"},
+    "wong": {"first_name": "Wong", "last_name": "", "email": "wong@example.com"},
+    "collins": {"first_name": "Walter", "last_name": "Collins", "email": "walter@example.com"},
+    "wayne": {"first_name": "Bruce", "last_name": "Wayne", "email": "bruce.wayne@example.com"},
+    "fisk": {"first_name": "Wilson", "last_name": "Fisk", "email": "wilson.fisk@example.com"},
+    "stark": {"first_name": "Tony", "last_name": "Stark", "email": "tony.stark@example.com"},
+}
+
+# key: name, type, owner, street, city
+PROPERTIES = {
+    "ingram": ("Parker House", "residential", "parker", "20 Ingram Street, Forest Hills", "Queens"),
+    "clinton": ("344 Clinton Street", "residential", "lexcorp", "344 Clinton Street", "Metropolis"),
+    "sanctum": ("Sanctum Sanctorum", "mixed", "wong", "177A Bleecker Street", "New York"),
+    "baxter": ("Baxter Building", "mixed", "collins", "42nd Street and Madison Avenue", "New York"),
+    "eastend": ("East End Apartments", "residential", "wayne", "East End", "Gotham City"),
+    "kitchen": ("Hell's Kitchen Offices", "commercial", "fisk", "Hell's Kitchen", "New York"),
+    "mansion": ("Avengers Mansion", "residential", "stark", "890 Fifth Avenue", "New York"),
+}
+
+UNITS = [
+    ("ingram", "Upstairs Room", "studio"),
+    ("ingram", "Basement", "studio"),
+    ("clinton", "Apt 3B", "apartment"),
+    ("clinton", "Apt 5A", "apartment"),
+    ("sanctum", "Main Residence", "apartment"),
+    ("baxter", "Top Floors", "apartment"),
+    ("baxter", "Office 12", "office"),
+    ("eastend", "Apt 9", "apartment"),
+    ("eastend", "Apt 10", "apartment"),
+    ("kitchen", "Suite 2", "office"),
+    ("kitchen", "Ground Floor Shop", "shop"),
+    ("mansion", "Main House", "villa"),
+]
+
+# name, email, phone, unit, monthly rent, paid every n months, month of the year the
+# first period starts, and how the latest periods were paid
+TENANTS = [
+    (
+        ("Peter", "Parker"),
+        "peter.parker@example.com",
+        "+1 555 0101",
+        "Upstairs Room",
+        900,
+        1,
+        1,
+        "late",
+    ),
+    (("Clark", "Kent"), "clark.kent@example.com", "+1 555 0102", "Apt 3B", 1450, 1, 1, "paid"),
+    (
+        ("Stephen", "Strange"),
+        "stephen.strange@example.com",
+        "+1 555 0103",
+        "Main Residence",
+        3200,
+        3,
+        2,
+        "paid",
+    ),
+    (
+        ("Reed", "Richards"),
+        "reed.richards@example.com",
+        "+1 555 0104",
+        "Top Floors",
+        5500,
+        6,
+        3,
+        "paid",
+    ),
+    (("Selina", "Kyle"), "selina.kyle@example.com", "+1 555 0105", "Apt 9", 1100, 1, 1, "partial"),
+    (
+        "Nelson & Murdock",
+        "office@nelsonmurdock.example.com",
+        "+1 555 0106",
+        "Suite 2",
+        1800,
+        3,
+        1,
+        "current",
+    ),
+    (
+        "The Avengers",
+        "mansion@avengers.example.com",
+        "+1 555 0107",
+        "Main House",
+        4000,
+        12,
+        7,
+        "paid",
+    ),
+]
+
+METHODS = [PaymentMethod.BANK_TRANSFER, PaymentMethod.CHECK, PaymentMethod.MOBILE_MONEY]
 
 
 class Command(BaseCommand):
@@ -23,20 +126,19 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["flush"]:
             self.stdout.write("Flushing data...")
-            from audit.models import AuditLog
-            from billing.models import Allocation, Invoice, Payment
-            from portfolio.models import Owner, Property, Unit
-            from tenants.models import Lease, Tenant
-
-            Allocation.objects.all().delete()
-            Payment.objects.all().delete()
-            Invoice.objects.all().delete()
-            AuditLog.objects.all().delete()
-            Lease.objects.all().delete()
-            Tenant.objects.all().delete()
-            Unit.objects.all().delete()
-            Property.objects.all().delete()
-            Owner.objects.all().delete()
+            # Order matters: each of these is referenced by the ones before it.
+            for model in (
+                Allocation,
+                Payment,
+                Invoice,
+                AuditLog,
+                Lease,
+                Tenant,
+                Unit,
+                Property,
+                Owner,
+            ):
+                model.objects.all().delete()
 
         with transaction.atomic():
             self._seed()
@@ -44,180 +146,79 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Seed data created successfully."))
 
     def _seed(self):
-        from dateutil.relativedelta import relativedelta
+        # Records need an author. No account anyone can sign in with is created.
+        actor = system_user()
 
-        from billing.services.invoice_service import generate_invoice
-        from portfolio.models import Owner, Property, Unit
-        from tenants.models import Currency, Lease, LeaseStatus, Tenant
-
-        # ------------------------------------------------------------------ #
-        # Users                                                                 #
-        # ------------------------------------------------------------------ #
-        admin, created = User.objects.get_or_create(
-            username="admin",
-            defaults={
-                "email": "admin@demo.local",
-                "role": "admin",
-                "first_name": "Admin",
-                "last_name": "Demo",
-                "is_staff": True,
-                "is_superuser": True,
-            },
-        )
-        if created:
-            admin.set_password("Admin1234!")
-            admin.save()
-            self.stdout.write("Created admin user: admin / Admin1234!")
-
-        actor = admin
-
-        # ------------------------------------------------------------------ #
-        # Owners                                                                #
-        # ------------------------------------------------------------------ #
-        owner1, _ = Owner.objects.get_or_create(
-            last_name="Kamga",
-            first_name="Jean-Pierre",
-            defaults={
-                "email": "jkamga@demo.local",
-                "phone": "+235 00 00 00 00",
-                "is_company": False,
-            },
-        )
-        owner2, _ = Owner.objects.get_or_create(
-            company_name="SCI Akwa Immobilier",
-            defaults={
-                "email": "contact@akwa-immo.cm",
-                "is_company": True,
-            },
-        )
-
-        relative, created = User.objects.get_or_create(
-            username="standard", defaults={"role": "standard", "first_name": "Jean-Pierre"}
-        )
-        if created:
-            relative.set_password("Standard1234!")
-            relative.save()
-            owner1.account = relative
-            owner1.save(update_fields=["account"])
-            self.stdout.write("Created standard user: standard / Standard1234!")
-
-        # ------------------------------------------------------------------ #
-        # Properties                                                            #
-        # ------------------------------------------------------------------ #
-        prop1, _ = Property.objects.get_or_create(
-            name="Résidence Les Bougainvilliers",
-            defaults={
-                "property_type": "residential",
-                "owner": owner1,
-                "address_line1": "12 Rue de la Paix",
-                "city": "Ndjamena",
-                "country": "Tchad",
-            },
-        )
-        prop2, _ = Property.objects.get_or_create(
-            name="Immeuble Centre Commercial Akwa",
-            defaults={
-                "property_type": "commercial",
-                "owner": owner2,
-                "address_line1": "Avenue de Gaulle",
-                "city": "Ndjamena",
-                "country": "Tchad",
-            },
-        )
-        prop3, _ = Property.objects.get_or_create(
-            name="Villa Bastos",
-            defaults={
-                "property_type": "residential",
-                "owner": owner1,
-                "address_line1": "Rue Bastos 45",
-                "city": "Moundou",
-                "country": "Tchad",
-            },
-        )
-
-        # ------------------------------------------------------------------ #
-        # Units                                                                 #
-        # ------------------------------------------------------------------ #
-        units_data = [
-            (prop1, "Apt 1A", "apartment"),
-            (prop1, "Apt 1B", "apartment"),
-            (prop1, "Apt 2A", "apartment"),
-            (prop1, "Apt 2B", "apartment"),
-            (prop2, "Bureau 101", "office"),
-            (prop2, "Bureau 102", "office"),
-            (prop2, "Boutique 001", "shop"),
-            (prop3, "Villa principale", "apartment"),
-            (prop3, "Studio annexe", "studio"),
-            (prop3, "Parking", "parking"),
-        ]
-
-        units = []
-        for prop, name, utype in units_data:
-            unit, _ = Unit.objects.get_or_create(
-                building=prop,
-                name=name,
-                defaults={"unit_type": utype},
+        owners = {}
+        for key, details in OWNERS.items():
+            company = "company_name" in details
+            lookup = (
+                {"company_name": details["company_name"]}
+                if company
+                else {"first_name": details["first_name"], "last_name": details["last_name"]}
             )
-            units.append(unit)
-        self.stdout.write(f"Ensured {len(units)} units exist.")
+            owners[key], _ = Owner.objects.get_or_create(
+                **lookup, defaults={**details, "is_company": company}
+            )
 
-        # ------------------------------------------------------------------ #
-        # Tenants                                                               #
-        # ------------------------------------------------------------------ #
-        tenants_data = [
-            ("Alice", "Mbarga", "alice.mbarga@email.com"),
-            ("Robert", "Tchakounte", "robert.t@email.com"),
-            ("Fatima", "Bello", "fatimab@email.com"),
-            ("Patrick", "Nkemdirim", "pnkem@email.com"),
-            ("Serge", "Fotso", "sfotso@email.com"),
-        ]
-
-        tenants = []
-        for fn, ln, email in tenants_data:
-            tenant, _ = Tenant.objects.get_or_create(
-                email=email,
+        properties = {}
+        for key, (name, kind, owner, street, city) in PROPERTIES.items():
+            properties[key], _ = Property.objects.get_or_create(
+                name=name,
                 defaults={
-                    "first_name": fn,
-                    "last_name": ln,
-                    "phone": (
-                        f"+237 6{random.randint(70, 99)} "
-                        f"{random.randint(10, 99)} "
-                        f"{random.randint(10, 99)} "
-                        f"{random.randint(10, 99)}"
-                    ),
+                    "property_type": kind,
+                    "owner": owners[owner],
+                    "address_line1": street,
+                    "city": city,
+                    "country": "United States",
                 },
             )
-            tenants.append(tenant)
-        self.stdout.write(f"Ensured {len(tenants)} tenants exist.")
 
-        # ------------------------------------------------------------------ #
-        # Leases + rent due                                                     #
-        # ------------------------------------------------------------------ #
-        rent_amounts = [85000, 75000, 90000, 80000, 250000]
+        units = {}
+        for building, name, kind in UNITS:
+            units[name], _ = Unit.objects.get_or_create(
+                building=properties[building], name=name, defaults={"unit_type": kind}
+            )
+
         today = date.today()
-        # Leases started ~3 months ago, always on the 1st of the month
-        start = today.replace(day=1) - relativedelta(months=3)
+        # From last year, so that year and this one both run January to December.
+        first_year = today.year - 1
 
-        for tenant, unit, rent in zip(tenants, units[:5], rent_amounts, strict=True):
-            if Lease.objects.filter(unit=unit, status=LeaseStatus.ACTIVE).exists():
-                self.stdout.write(f"Lease for {unit} already exists – skipping.")
+        for index, (name, email, phone, unit, rent, every, month, habit) in enumerate(TENANTS):
+            company = isinstance(name, str)
+            names = (
+                {"company_name": name} if company else {"first_name": name[0], "last_name": name[1]}
+            )
+            tenant, _ = Tenant.objects.get_or_create(
+                email=email, defaults={"phone": phone, "is_company": company, **names}
+            )
+            if Lease.objects.filter(unit=units[unit], status=LeaseStatus.ACTIVE).exists():
                 continue
-
             lease = Lease.objects.create(
-                unit=unit,
+                unit=units[unit],
                 tenant=tenant,
                 status=LeaseStatus.ACTIVE,
-                start_date=start,
-                rent_unit_price=Decimal(str(rent)),
-                currency=Currency.XAF,
-                billing_interval_months=1,
+                start_date=date(first_year, month, 1),
+                rent_unit_price=Decimal(rent),
+                currency=Currency.USD,
+                billing_interval_months=every,
                 created_by=actor,
             )
-            self.stdout.write(f"Created lease for {tenant.display_name} in {unit}")
+            self._history(lease, habit, METHODS[index % len(METHODS)], actor, today)
+            self.stdout.write(f"Created lease for {tenant.display_name} in {units[unit]}")
 
-            # 3 months of rent due
-            for m in range(3):
-                period_start = start + relativedelta(months=m)
-                generate_invoice(lease, period_start, actor)
-
-        self.stdout.write("Seed complete.")
+    def _history(self, lease, habit, method, actor, today):
+        """Record rent up to today and pay it the way this tenant tends to."""
+        periods = [start for start, _end in _iter_billing_periods(lease, lease.start_date, today)]
+        for number, period in enumerate(periods):
+            invoice = generate_invoice(lease, period, actor)
+            from_the_end = len(periods) - 1 - number
+            amount = None  # the whole rent
+            if from_the_end == 0 and habit != "paid":
+                continue  # the latest period is still due
+            if from_the_end == 1 and habit == "late":
+                continue
+            if from_the_end == 1 and habit == "partial":
+                amount = whole(invoice.total_amount / 2)
+            paid_on = min(period + timedelta(days=2), today)
+            mark_paid(invoice, actor, paid_on, method, amount)

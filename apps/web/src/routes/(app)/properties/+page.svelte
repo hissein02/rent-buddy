@@ -72,8 +72,8 @@
 		property_type: 'residential',
 		address_line1: '',
 		address_line2: '',
-		city: 'Ndjamena',
-		country: 'Tchad',
+		city: '',
+		country: '',
 		description: ''
 	})}
 	create={(v) => api.properties.create(v)}

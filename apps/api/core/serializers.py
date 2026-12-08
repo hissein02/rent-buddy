@@ -6,9 +6,32 @@ from rest_framework import serializers
 
 from portfolio.models import Owner
 
-from .models import Role
+from .models import SYSTEM_USERNAME, Role
 
 User = get_user_model()
+
+
+def validate_username_not_reserved(value):
+    if value.lower() == SYSTEM_USERNAME:
+        raise serializers.ValidationError("This username is reserved.")
+    return value
+
+
+class SetupSerializer(serializers.Serializer):
+    """The first admin account of a new installation."""
+
+    username = serializers.CharField(
+        max_length=150, validators=[User.username_validator, validate_username_not_reserved]
+    )
+    password = serializers.CharField(write_only=True, min_length=8)
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True)
+    code = serializers.CharField(write_only=True, required=False, allow_blank=True)
+
+    def validate_password(self, value):
+        validate_password(value)
+        return value
 
 
 class OwnerLinksMixin(serializers.Serializer):
@@ -65,12 +88,16 @@ class MeSerializer(serializers.ModelSerializer):
             "theme",
             "start_page",
             "number_format",
+            "default_currency",
         ]
         read_only_fields = ["id", "username", "role"]
 
 
 class UserCreateSerializer(OwnerLinksMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_username(self, value):
+        return validate_username_not_reserved(value)
 
     class Meta:
         model = User
@@ -93,6 +120,9 @@ class UserCreateSerializer(OwnerLinksMixin, serializers.ModelSerializer):
 
 class UserUpdateSerializer(OwnerLinksMixin, serializers.ModelSerializer):
     """Admin update of any user – allows partial updates."""
+
+    def validate_username(self, value):
+        return validate_username_not_reserved(value)
 
     class Meta:
         model = User

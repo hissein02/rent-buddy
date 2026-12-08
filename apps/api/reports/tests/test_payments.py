@@ -105,3 +105,14 @@ def test_undone_payments_are_not_listed(world):  # noqa: F811
 
 def test_nothing_can_be_created_here(world):  # noqa: F811
     assert world["admin"].post(URL, {"amount": "1"}).status_code == 405
+
+
+def test_a_note_can_be_added_when_recording(world):  # noqa: F811
+    payment, _ = pay(world, notes="Paid by his aunt")
+    assert payment.notes == "Paid by his aunt"
+    assert world["admin"].get(URL).data["results"][0]["notes"] == "Paid by his aunt"
+
+
+def test_the_note_is_optional(world):  # noqa: F811
+    payment, _ = pay(world)
+    assert payment.notes == ""

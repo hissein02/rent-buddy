@@ -2,13 +2,14 @@
 
 import logging
 from datetime import date, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
 
 from audit.models import AuditAction, AuditLog
 from billing.models import Invoice, InvoiceStatus
+from core.money import whole
 from tenants.models import Lease, LeaseStatus
 from tenants.services import following_period_start, get_next_invoice_period_start
 
@@ -16,11 +17,6 @@ logger = logging.getLogger(__name__)
 
 # Upper bound on how many periods one lease may be caught up by in a single run.
 MAX_CATCH_UP_PERIODS = 120
-
-
-def _money_step(reference: Decimal) -> Decimal:
-    """Round to whole units for zero-decimal currencies (XAF), cents otherwise."""
-    return Decimal("1") if reference % 1 == 0 else Decimal("0.01")
 
 
 @transaction.atomic
@@ -54,9 +50,7 @@ def generate_invoice(lease: Lease, period_start: date, actor) -> Invoice | None:
         period_end = lease.end_date
         full_days = (full_end - period_start).days + 1
         billed_days = (period_end - period_start).days + 1
-        amount = (amount / Decimal(full_days) * Decimal(billed_days)).quantize(
-            _money_step(amount), rounding=ROUND_HALF_UP
-        )
+        amount = whole(amount / Decimal(full_days) * Decimal(billed_days))
 
     invoice = Invoice.objects.create(
         lease=lease,

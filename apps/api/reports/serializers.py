@@ -1,26 +1,29 @@
-from decimal import Decimal
-
 from rest_framework import serializers
 
 from billing.models import Payment, PaymentMethod
 from billing.services.rent_service import amount_ceiling
+from core.money import WholeAmountField
+
+
+def _at_least_one(value):
+    if value is not None and value < 1:
+        raise serializers.ValidationError("The amount must be at least 1.")
+    return value
 
 
 class MarkPaidSerializer(serializers.Serializer):
     invoice_id = serializers.IntegerField(required=False, allow_null=True)
     lease_id = serializers.IntegerField(required=False)
     period_start = serializers.DateField(required=False)
-    amount = serializers.DecimalField(
-        max_digits=14,
-        decimal_places=2,
-        required=False,
-        allow_null=True,
-        min_value=Decimal("0.01"),
-    )
+    amount = WholeAmountField(required=False, allow_null=True)
     payment_date = serializers.DateField(required=False)
     payment_method = serializers.ChoiceField(
         choices=PaymentMethod.choices, default=PaymentMethod.CASH
     )
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
+
+    def validate_amount(self, value):
+        return _at_least_one(value)
 
     def validate(self, attrs):
         if not attrs.get("invoice_id") and not (
@@ -33,7 +36,7 @@ class MarkPaidSerializer(serializers.Serializer):
 class RecordedPaymentSerializer(serializers.ModelSerializer):
     """A payment as the Payments screen shows it. Only the correctable fields are writable."""
 
-    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal("0.01"))
+    amount = WholeAmountField()
     tenant = serializers.CharField(source="lease.tenant.display_name", read_only=True)
     unit = serializers.CharField(source="lease.unit.name", read_only=True)
     property = serializers.CharField(source="lease.unit.building.name", read_only=True)
@@ -59,6 +62,9 @@ class RecordedPaymentSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "currency", "created_at"]
+
+    def validate_amount(self, value):
+        return _at_least_one(value)
 
     def get_periods(self, payment):
         return sorted(str(a.invoice.period_start) for a in payment.allocations.all())

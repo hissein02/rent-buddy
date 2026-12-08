@@ -5,6 +5,7 @@
 	import { locale, t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import Logo from '$lib/components/Logo.svelte';
+	import PixelScene from '$lib/pixel/PixelScene.svelte';
 	import { setLocale } from '$lib/i18n';
 	import { applyPreferences, startPage } from '$lib/preferences';
 	import { setUser } from '$lib/stores/auth';
@@ -19,6 +20,13 @@
 	let brand = $state<{ display_name: string; logo_url: string | null } | null>(null);
 
 	onMount(async () => {
+		// A new installation has no account to sign in with yet.
+		api.setupStatus().then(
+			(status) => {
+				if (status.needed) goto('/setup');
+			},
+			() => {}
+		);
 		try {
 			brand = await api.branding();
 		} catch {
@@ -54,13 +62,15 @@
 
 <svelte:head><title>{name}</title></svelte:head>
 
-<main class="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+<PixelScene />
+
+<main class="relative flex min-h-dvh flex-col items-center justify-center px-4 py-10">
 	<div class="w-full max-w-[25rem]">
 		<div class="mb-5 flex justify-center">
 			<Logo {brand} size={brand?.logo_url ? 'h-10' : 'h-20'} />
 		</div>
 
-		<div class="card px-6 py-7 !shadow-overlay sm:px-8">
+		<div class="pixel-card bg-surface px-6 py-7 sm:px-8">
 			<h1 class="mb-5 text-xl font-semibold">{$t('login.signInTitle')}</h1>
 			<form onsubmit={submit} class="space-y-4">
 				<div>
@@ -122,3 +132,38 @@
 		</button>
 	</div>
 </main>
+
+<style>
+	/* A frame made of hard offsets leaves the corner pixel out, like a game window. */
+	.pixel-card {
+		--edge: rgb(var(--ink));
+		margin: 0 4px;
+		box-shadow:
+			0 -4px 0 var(--edge),
+			0 4px 0 var(--edge),
+			-4px 0 0 var(--edge),
+			4px 0 0 var(--edge);
+	}
+	.pixel-card :global(.input) {
+		border-width: 2px;
+		border-radius: 0;
+		box-shadow: none;
+	}
+	.pixel-card :global(.input:focus) {
+		border-color: rgb(var(--brand));
+		outline: 2px solid rgb(var(--brand));
+		outline-offset: 0;
+	}
+	.pixel-card :global(.btn-primary),
+	.pixel-card :global(.btn-icon),
+	.pixel-card [role='alert'] {
+		border-radius: 0;
+	}
+	/* The button sits on a darker step and drops onto it when pressed. */
+	.pixel-card :global(.btn-primary) {
+		box-shadow: inset 0 -4px 0 rgb(0 0 0 / 0.28);
+	}
+	.pixel-card :global(.btn-primary:active) {
+		box-shadow: inset 0 4px 0 rgb(0 0 0 / 0.28);
+	}
+</style>

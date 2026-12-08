@@ -15,6 +15,7 @@
 	import type { Field, Values } from '$lib/ui/forms';
 	import Segmented from '$lib/ui/Segmented.svelte';
 	import { leaseTone } from '$lib/ui/tones';
+	import { CURRENCIES } from '$lib/utils/currencies';
 	import { formatCurrency, formatDate } from '$lib/utils/format';
 
 	let units = $state.raw<Unit[]>([]);
@@ -77,16 +78,7 @@
 			half: true,
 			options: [1, 3, 6, 12].map((n) => ({ value: n, label: $t(`rent.every.m${n}`) }))
 		},
-		{
-			key: 'currency',
-			label: $t('common.currency'),
-			type: 'select',
-			options: [
-				{ value: 'XAF', label: 'FCFA (XAF)' },
-				{ value: 'EUR', label: 'Euro (EUR)' },
-				{ value: 'USD', label: 'US Dollar (USD)' }
-			]
-		}
+		{ key: 'currency', label: $t('common.currency'), type: 'select', options: CURRENCIES }
 	]);
 
 	const editFields: Field[] = $derived([
@@ -191,7 +183,7 @@
 		end_date: '',
 		rent_unit_price: '',
 		billing_interval_months: 1,
-		currency: 'XAF'
+		currency: $currentUser?.default_currency ?? 'USD'
 	})}
 	{create}
 	editTitle={(l) => l.tenant_name}

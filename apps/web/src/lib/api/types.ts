@@ -16,11 +16,14 @@ export interface RecordedPayment {
 	created_at: string;
 }
 
+export type Currency = 'USD' | 'EUR' | 'XAF';
+
 export interface Preferences {
 	language: '' | 'en' | 'fr';
 	theme: 'light' | 'dark' | 'system';
 	start_page: 'schedule' | 'dashboard';
 	number_format: 'us' | 'fr';
+	default_currency: Currency;
 }
 
 export interface Branding {
@@ -118,7 +121,7 @@ export interface Lease {
 	start_date: string;
 	end_date: string | null;
 	rent_unit_price: string;
-	currency: 'XAF' | 'EUR' | 'USD';
+	currency: Currency;
 	billing_interval_months: number;
 	notes?: string;
 	created_at: string;

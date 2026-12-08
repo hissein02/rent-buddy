@@ -103,7 +103,9 @@ class YearlyRentView(APIView):
         totals = _scheduled_rent(request.user, year)
 
         series = []
-        for currency in sorted({currency for currency, _month in totals}) or ["XAF"]:
+        for currency in sorted({currency for currency, _month in totals}) or [
+            request.user.default_currency
+        ]:
             months = [totals.get((currency, m), (Decimal("0"), Decimal("0"))) for m in range(1, 13)]
             series.append(
                 {
@@ -220,6 +222,7 @@ class MarkPaidView(APIView):
             payment_date=data.get("payment_date") or date.today(),
             payment_method=data["payment_method"],
             amount=data.get("amount"),
+            notes=data["notes"],
         )
         return Response({"invoice_id": invoice.pk})
 

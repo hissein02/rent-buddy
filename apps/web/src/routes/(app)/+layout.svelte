@@ -54,8 +54,8 @@
 	}
 
 	const main = [
-		{ href: '/schedule', key: 'nav.schedule', icon: CalendarDays },
 		{ href: '/dashboard', key: 'nav.dashboard', icon: ChartColumn },
+		{ href: '/schedule', key: 'nav.schedule', icon: CalendarDays },
 		{ href: '/payments', key: 'nav.payments', icon: Banknote }
 	];
 	const records = [
@@ -65,12 +65,9 @@
 		{ href: '/leases', key: 'nav.leases', icon: FileText },
 		{ href: '/owners', key: 'nav.owners', icon: UserRound }
 	];
-	const admin = $derived(
-		$currentUser?.role === 'admin' ? [{ href: '/users', key: 'nav.users', icon: ShieldCheck }] : []
-	);
+	const isAdmin = $derived($currentUser?.role === 'admin');
 	// The phone tab bar holds the daily screens; the records live behind "More".
 	const tabs = main;
-	const overflow = $derived([...records, ...admin]);
 
 	const path = $derived(page.url.pathname);
 	const name = $derived(
@@ -83,29 +80,27 @@
 <aside
 	class="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-surface px-3 py-4 lg:flex"
 >
-	<a href="/schedule" class="flex min-w-0 items-center px-2 pb-5">
+	<a href="/dashboard" class="flex min-w-0 items-center px-2 pb-5">
 		<Logo brand={$brand} size="h-11" />
 	</a>
 	<nav class="space-y-4 overflow-y-auto">
-		{#each [main, records, admin] as group}
-			{#if group.length}
-				<ul class="space-y-0.5">
-					{#each group as item}
-						{@const active = path.startsWith(item.href)}
-						<li>
-							<a
-								href={item.href}
-								aria-current={active ? 'page' : undefined}
-								class="flex items-center gap-2.5 rounded-control px-2 py-1.5 font-medium transition-colors
-									{active ? 'bg-fill text-accent' : 'text-muted hover:bg-fill/60 hover:text-ink'}"
-							>
-								<item.icon size={16} />
-								{$t(item.key)}
-							</a>
-						</li>
-					{/each}
-				</ul>
-			{/if}
+		{#each [main, records] as group}
+			<ul class="space-y-0.5">
+				{#each group as item}
+					{@const active = path.startsWith(item.href)}
+					<li>
+						<a
+							href={item.href}
+							aria-current={active ? 'page' : undefined}
+							class="flex items-center gap-2.5 rounded-control px-2 py-1.5 font-medium transition-colors
+								{active ? 'bg-fill text-accent' : 'text-muted hover:bg-fill/60 hover:text-ink'}"
+						>
+							<item.icon size={16} />
+							{$t(item.key)}
+						</a>
+					</li>
+				{/each}
+			</ul>
 		{/each}
 	</nav>
 	<div class="mt-auto border-t border-line pt-2">
@@ -128,6 +123,11 @@
 					sideOffset={6}
 					class="z-50 w-[13rem] rounded-card border border-line bg-raised p-1 shadow-overlay"
 				>
+					{#if isAdmin}
+						<DropdownMenu.Item class="menu-item" onSelect={() => goto('/users')}>
+							<ShieldCheck size={15} class="text-muted" />{$t('nav.users')}
+						</DropdownMenu.Item>
+					{/if}
 					<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings')}>
 						<Settings size={15} class="text-muted" />{$t('nav.settings')}
 					</DropdownMenu.Item>
@@ -172,7 +172,7 @@
 		<li class="flex-1">
 			<button
 				class="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium
-				{[...overflow, { href: '/settings' }].some((i) => path.startsWith(i.href))
+				{[...records, { href: '/users' }, { href: '/settings' }].some((i) => path.startsWith(i.href))
 					? 'text-accent'
 					: 'text-muted'}"
 				onclick={() => (more = true)}
@@ -185,7 +185,7 @@
 
 <Sheet bind:open={more} title={$t('ui.more')}>
 	<ul class="card rows mb-5 overflow-hidden">
-		{#each overflow as item}
+		{#each records as item}
 			<li>
 				<a class="row" href={item.href} onclick={() => (more = false)}>
 					<item.icon size={18} class="text-muted" />{$t(item.key)}
@@ -201,6 +201,13 @@
 			>{/if}
 	</p>
 	<ul class="card rows overflow-hidden">
+		{#if isAdmin}
+			<li>
+				<a class="row" href="/users" onclick={() => (more = false)}>
+					<ShieldCheck size={18} class="text-muted" />{$t('nav.users')}
+				</a>
+			</li>
+		{/if}
 		<li>
 			<a class="row" href="/settings" onclick={() => (more = false)}>
 				<Settings size={18} class="text-muted" />{$t('nav.settings')}

@@ -1,6 +1,9 @@
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 
+# A hidden, inactive account with no password, for records no person made.
+SYSTEM_USERNAME = "system"
+
 
 class Role(models.TextChoices):
     ADMIN = "admin", "Admin"
@@ -20,8 +23,8 @@ class Theme(models.TextChoices):
 
 
 class StartPage(models.TextChoices):
-    SCHEDULE = "schedule", "Schedule"
     DASHBOARD = "dashboard", "Overview"
+    SCHEDULE = "schedule", "Schedule"
 
 
 class NumberFormat(models.TextChoices):
@@ -30,11 +33,17 @@ class NumberFormat(models.TextChoices):
 
 
 def format_number(amount, number_format: str) -> str:
-    """An amount as this person reads it; cents only when there are any."""
-    text = f"{amount:,.2f}".removesuffix(".00")
+    """A whole amount as this person reads it."""
+    text = f"{int(amount):,}"
     if number_format == NumberFormat.FRENCH:
-        text = text.translate(str.maketrans({",": "\u202f", ".": ","}))
+        text = text.replace(",", "\u202f")
     return text
+
+
+class Currency(models.TextChoices):
+    XAF = "XAF", "CFA Franc BEAC"
+    EUR = "EUR", "Euro"
+    USD = "USD", "US Dollar"
 
 
 class AppUserManager(UserManager):
@@ -57,10 +66,14 @@ class User(AbstractUser):
     language = models.CharField(max_length=2, choices=Language.choices, blank=True, default="")
     theme = models.CharField(max_length=6, choices=Theme.choices, default=Theme.LIGHT)
     start_page = models.CharField(
-        max_length=10, choices=StartPage.choices, default=StartPage.SCHEDULE
+        max_length=10, choices=StartPage.choices, default=StartPage.DASHBOARD
     )
     number_format = models.CharField(
         max_length=2, choices=NumberFormat.choices, default=NumberFormat.US
+    )
+    # Preselected when this person creates a lease.
+    default_currency = models.CharField(
+        max_length=3, choices=Currency.choices, default=Currency.USD
     )
     # Set when an account with history is deleted: the row stays so records
     # still show who made them, but it can never be used or edited again.

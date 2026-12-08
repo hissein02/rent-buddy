@@ -73,7 +73,12 @@
 						invalid={!!errors[field.key]}
 					/>
 				{:else if field.type === 'number'}
-					<NumberField {id} bind:value={values[field.key]} invalid={!!errors[field.key]} />
+					<NumberField
+						{id}
+						bind:value={values[field.key]}
+						invalid={!!errors[field.key]}
+						decimals={field.decimals}
+					/>
 				{:else if field.type === 'textarea'}
 					<textarea
 						{id}

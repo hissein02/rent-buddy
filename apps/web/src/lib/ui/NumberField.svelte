@@ -1,36 +1,40 @@
 <script lang="ts">
 	import { numberStyle } from '$lib/utils/format';
-	import { groupNumber, parseNumber } from '$lib/utils/numberInput';
+	import { groupNumber, parseNumber, wholePart } from '$lib/utils/numberInput';
 
 	/**
-	 * An amount box that groups digits while you type. `value` is a plain number
-	 * string such as "1250000.5", or '' when empty.
+	 * A number box that groups digits while you type. `value` is a plain number
+	 * string such as "1250000", or '' when empty.
 	 */
 	let {
 		value = $bindable(),
 		id,
 		invalid = false,
-		label
+		label,
+		decimals = false
 	}: {
 		value: string | number | null | undefined;
 		id?: string;
 		invalid?: boolean;
 		label?: string;
+		/** Amounts are whole numbers; set for measurements that are not. */
+		decimals?: boolean;
 	} = $props();
 
 	let input: HTMLInputElement;
 	let focused = $state(false);
 	let text = $state('');
 
-	// "250000.00" from the server reads as 250,000, not 250,000.00.
-	const tidy = (v: unknown) => String(v ?? '').replace(/\.0+$/, '');
+	const kept = (plain: string) => (decimals ? plain : wholePart(plain));
+	// "250000.00" from the server reads as 250,000.
+	const tidy = (v: unknown) => kept(String(v ?? '').replace(/\.0+$/, ''));
 
 	// Follow outside changes, but never rewrite what is being typed.
 	$effect(() => {
 		const plain = tidy(value);
 		const style = $numberStyle;
 		if (!focused) text = groupNumber(plain, style);
-		else if (parseNumber(input.value, style) !== String(value ?? ''))
+		else if (kept(parseNumber(input.value, style)) !== kept(String(value ?? '')))
 			text = groupNumber(plain, style);
 	});
 
@@ -40,7 +44,8 @@
 		const meaningful = parseNumber(input.value.slice(0, caret), $numberStyle).length;
 		const plain = parseNumber(input.value, $numberStyle);
 		const next = groupNumber(plain, $numberStyle);
-		value = plain;
+		// A typed fraction stays visible until you leave the box, then drops.
+		value = kept(plain);
 		text = next;
 		input.value = next;
 		let position = 0;
@@ -58,7 +63,7 @@
 	{id}
 	class="input tabular-nums"
 	type="text"
-	inputmode="decimal"
+	inputmode={decimals ? 'decimal' : 'numeric'}
 	autocomplete="off"
 	aria-label={label}
 	aria-invalid={invalid}

@@ -43,7 +43,8 @@
 		"remove": "Remove",
 		"retry": "Retry",
 		"somethingWentWrong": "Something went wrong",
-		"confirmDelete": "Are you sure you want to delete this?"
+		"confirmDelete": "Are you sure you want to delete this?",
+		"optional": "Optional"
 	},
 	"status": {
 		"lease": {
@@ -213,7 +214,6 @@
 		"amount": "Amount",
 		"date": "Paid on",
 		"method": "Method",
-		"markPaid": "Mark as paid",
 		"undo": "Undo payment",
 		"undoConfirm": "Undo the payment for this period?",
 		"collectedThisMonth": "Collected this month",
@@ -242,7 +242,9 @@
 			"m3": "Every 3 months",
 			"m6": "Every 6 months",
 			"m12": "Yearly"
-		}
+		},
+		"record": "Record payment",
+		"settles": "(mark as paid)"
 	},
 	"access": {
 		"title": "Website access",
@@ -318,11 +320,21 @@
 		"numberStyles": {
 			"us": "United States",
 			"fr": "French"
-		}
+		},
+		"currency": "Default currency",
+		"currencyHint": "Preselected when you create a lease. You can still choose another."
 	},
 	"date": {
 		"openCalendar": "Open calendar",
 		"previousMonth": "Previous month",
 		"nextMonth": "Next month"
+	},
+	"setup": {
+		"title": "Set up your account",
+		"intro": "Create the administrator account. This page is only available once.",
+		"code": "Setup code",
+		"codeHint": "The value of SETUP_TOKEN on the server.",
+		"create": "Create account",
+		"repeat": "Confirm password"
 	}
 }

@@ -48,4 +48,4 @@ export async function savePreferences(changes: Partial<Preferences>) {
 	applyPreferences(user);
 }
 
-export const startPage = () => `/${localStorage.getItem('start-page') ?? 'schedule'}`;
+export const startPage = () => `/${localStorage.getItem('start-page') ?? 'dashboard'}`;

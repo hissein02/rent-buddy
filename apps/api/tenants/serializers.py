@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from core.money import WholeAmountField
 from core.scoping import ScopedRelationsMixin, scope_tenants, scope_units
 
 from .models import Lease, Tenant
@@ -38,6 +39,7 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     scoped_relations = {"unit": scope_units, "tenant": scope_tenants}
     hidden_from_standard = ("notes",)
 
+    rent_unit_price = WholeAmountField(min_value=0)
     tenant_name = serializers.CharField(source="tenant.display_name", read_only=True)
     unit_name = serializers.CharField(source="unit.__str__", read_only=True)
 
@@ -72,7 +74,11 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        validated_data["created_by"] = self.context["request"].user
+        user = self.context["request"].user
+        validated_data["created_by"] = user
+        # Only when none was chosen for this lease.
+        if "currency" not in self.initial_data:
+            validated_data["currency"] = user.default_currency
         return super().create(validated_data)
 
 

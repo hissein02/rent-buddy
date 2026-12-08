@@ -1,4 +1,6 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.utils.crypto import constant_time_compare
 
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -9,23 +11,24 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .models import SYSTEM_USERNAME
 from .pagination import StandardPagination
 from .permissions import IsAdminRole
 from .serializers import (
     AdminSetPasswordSerializer,
     ChangePasswordSerializer,
     MeSerializer,
+    SetupSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
 )
-from .services import delete_account
+from .services import create_first_admin, delete_account, setup_needed
 from .sessions import end_sessions
 
 User = get_user_model()
 
-# "system" is the inactive account that background jobs act as.
-MANAGEABLE_USERS = User.objects.exclude(username="system").filter(deleted_at__isnull=True)
+MANAGEABLE_USERS = User.objects.exclude(username=SYSTEM_USERNAME).filter(deleted_at__isnull=True)
 
 
 # ── Auth ────────────────────────────────────────────────────────────────
@@ -37,6 +40,45 @@ class LoginView(TokenObtainPairView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
+
+
+class SetupView(APIView):
+    """First launch: create the first admin. Closed as soon as an account exists."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_scope = "login"
+
+    def get_throttles(self):
+        # Only attempts are limited; the sign-in page asks the question freely.
+        return [ScopedRateThrottle()] if self.request.method == "POST" else []
+
+    def get(self, request):
+        return Response({"needed": setup_needed(), "code_required": bool(settings.SETUP_TOKEN)})
+
+    def post(self, request):
+        closed = Response(
+            {"detail": "Setup has already been completed."}, status=status.HTTP_403_FORBIDDEN
+        )
+        if not setup_needed():
+            return closed
+        serializer = SetupSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        details = dict(serializer.validated_data)
+        code = details.pop("code", "")
+        if settings.SETUP_TOKEN and not constant_time_compare(code, settings.SETUP_TOKEN):
+            return Response(
+                {"code": ["That setup code is not correct."]}, status=status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            user = create_first_admin(**details)
+        except PermissionError:
+            return closed
+        refresh = RefreshToken.for_user(user)
+        return Response(
+            {"access": str(refresh.access_token), "refresh": str(refresh)},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LogoutView(APIView):

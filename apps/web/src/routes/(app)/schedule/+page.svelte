@@ -17,7 +17,7 @@
 	import Select from '$lib/ui/Select.svelte';
 	import Skeleton from '$lib/ui/Skeleton.svelte';
 	import { rentTone, toneClasses } from '$lib/ui/tones';
-	import { formatCompact, formatCurrency, formatMonth, today } from '$lib/utils/format';
+	import { formatNumber, formatCurrency, formatMonth, today } from '$lib/utils/format';
 
 	const thisMonth = today().slice(0, 7);
 	const index = (month: string) => Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
@@ -75,11 +75,14 @@
 			}))
 			.filter((p) => p.due.length)
 	);
-	const sum = (pick: (p: SchedulePeriod) => string | null) =>
-		groups
-			.flatMap((g) => g.due)
-			.filter((d) => d.unit.currency === 'XAF')
-			.reduce((total, d) => total + Number(pick(d.period) ?? 0), 0);
+	/** One total per currency, never added together. */
+	const sum = (pick: (p: SchedulePeriod) => string | null) => {
+		const totals = new Map<string, number>();
+		for (const { unit, period } of groups.flatMap((g) => g.due)) {
+			totals.set(unit.currency, (totals.get(unit.currency) ?? 0) + Number(pick(period) ?? 0));
+		}
+		return [...totals].map(([currency, total]) => formatCurrency(total, currency)).join(' · ');
+	};
 
 	function open(period: SchedulePeriod, unit: ScheduleUnit, prop: ScheduleProperty) {
 		rent = {
@@ -196,7 +199,7 @@
 												>{$t(`rent.status.${period.status}`)}</span
 											>
 											<span class="block text-xs tabular-nums opacity-80"
-												>{formatCompact(period.amount ?? 0)}</span
+												>{formatNumber(period.amount ?? 0)}</span
 											>
 										</button>
 									{:else}
@@ -217,21 +220,11 @@
 			<div class="card mb-5 grid grid-cols-2 divide-x divide-line">
 				<p class="p-3">
 					<span class="block text-[13px] text-muted">{$t('rent.received')}</span>
-					<span class="text-lg font-semibold tabular-nums"
-						>{formatCurrency(
-							sum((p) => p.paid),
-							'XAF'
-						)}</span
-					>
+					<span class="text-lg font-semibold tabular-nums">{sum((p) => p.paid)}</span>
 				</p>
 				<p class="p-3">
 					<span class="block text-[13px] text-muted">{$t('overview.due')}</span>
-					<span class="text-lg font-semibold tabular-nums"
-						>{formatCurrency(
-							sum((p) => p.amount),
-							'XAF'
-						)}</span
-					>
+					<span class="text-lg font-semibold tabular-nums">{sum((p) => p.amount)}</span>
 				</p>
 			</div>
 		{/if}

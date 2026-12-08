@@ -8,7 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.mixins import AuditedDestroyMixin
-from core.models import Role
+from core.models import SYSTEM_USERNAME, Role
 from core.permissions import IsAdminRole
 from core.scoping import is_standard, scope_owners, scope_properties, scope_units
 from core.sessions import end_sessions
@@ -70,6 +70,8 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             username = serializer.validated_data["username"]
             account = users.objects.filter(username=username).first()
+            if username.lower() == SYSTEM_USERNAME:
+                raise ValidationError({"username": "This username is reserved."})
             if account and account.role != Role.STANDARD:
                 raise ValidationError({"username": "This username belongs to a staff account."})
             account = account or users(username=username, role=Role.STANDARD)

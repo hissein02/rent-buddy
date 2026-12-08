@@ -50,7 +50,7 @@ def test_numbers_default_to_the_us_style_and_can_be_changed():
     "amount,us,french",
     [
         ("1000000.00", "1,000,000", "1\u202f000\u202f000"),
-        ("1234.50", "1,234.50", "1\u202f234,50"),
+        ("1234.90", "1,234", "1\u202f234"),
         ("100", "100", "100"),
     ],
 )
@@ -79,3 +79,10 @@ def test_only_admins_can_rename_the_app():
     assert owner.put(url, {"display_name": "Mine"}, format="json").status_code == 403
     assert admin.put(url, {"display_name": "myLaborde"}, format="json").status_code == 200
     assert owner.get("/api/v1/branding/").data["display_name"] == "myLaborde"
+
+
+def test_people_land_on_the_overview_unless_they_choose_otherwise():
+    _user, client = signed_in("me", "standard")
+    assert client.get(ME).data["start_page"] == "dashboard"
+    client.patch(ME, {"start_page": "schedule"})
+    assert client.get(ME).data["start_page"] == "schedule"

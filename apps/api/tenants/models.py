@@ -4,6 +4,8 @@ from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
+from core.models import Currency
+
 
 class Tenant(models.Model):
     first_name = models.CharField(max_length=100, blank=True)
@@ -37,12 +39,6 @@ class Tenant(models.Model):
         if self.is_company:
             return self.company_name or f"Company #{self.pk}"
         return f"{self.first_name} {self.last_name}".strip() or f"Tenant #{self.pk}"
-
-
-class Currency(models.TextChoices):
-    XAF = "XAF", "CFA Franc BEAC"
-    EUR = "EUR", "Euro"
-    USD = "USD", "US Dollar"
 
 
 class LeaseStatus(models.TextChoices):
@@ -81,7 +77,7 @@ class Lease(models.Model):
         validators=[MinValueValidator(Decimal("0"))],
         help_text="Rent for one month. Billed amount = this x billing interval.",
     )
-    currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.XAF)
+    currency = models.CharField(max_length=3, choices=Currency.choices, default=Currency.USD)
     billing_interval_months = models.PositiveIntegerField(
         default=1,
         validators=[MinValueValidator(1)],

@@ -43,7 +43,8 @@
 		"remove": "Supprimer",
 		"retry": "Réessayer",
 		"somethingWentWrong": "Une erreur est survenue",
-		"confirmDelete": "Voulez-vous vraiment supprimer cet élément ?"
+		"confirmDelete": "Voulez-vous vraiment supprimer cet élément ?",
+		"optional": "Facultatif"
 	},
 	"status": {
 		"lease": {
@@ -213,7 +214,6 @@
 		"amount": "Montant",
 		"date": "Payé le",
 		"method": "Mode",
-		"markPaid": "Marquer comme payé",
 		"undo": "Annuler le paiement",
 		"undoConfirm": "Annuler le paiement de cette période ?",
 		"collectedThisMonth": "Encaissé ce mois",
@@ -242,7 +242,9 @@
 			"m3": "Trimestriel",
 			"m6": "Semestriel",
 			"m12": "Annuel"
-		}
+		},
+		"record": "Enregistrer le paiement",
+		"settles": "(marquer comme payé)"
 	},
 	"access": {
 		"title": "Accès au site",
@@ -318,11 +320,21 @@
 		"numberStyles": {
 			"us": "États-Unis",
 			"fr": "Français"
-		}
+		},
+		"currency": "Devise par défaut",
+		"currencyHint": "Présélectionnée à la création d'un bail. Vous pouvez en choisir une autre."
 	},
 	"date": {
 		"openCalendar": "Ouvrir le calendrier",
 		"previousMonth": "Mois précédent",
 		"nextMonth": "Mois suivant"
+	},
+	"setup": {
+		"title": "Configurez votre compte",
+		"intro": "Créez le compte administrateur. Cette page n'est disponible qu'une fois.",
+		"code": "Code d'installation",
+		"codeHint": "La valeur de SETUP_TOKEN sur le serveur.",
+		"create": "Créer le compte",
+		"repeat": "Confirmer le mot de passe"
 	}
 }

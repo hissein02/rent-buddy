@@ -120,6 +120,9 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
 }
 
+# When set, the first-launch setup page asks for it. Set it on any public server.
+SETUP_TOKEN = env("SETUP_TOKEN", default="")
+
 # JWT
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(hours=2),

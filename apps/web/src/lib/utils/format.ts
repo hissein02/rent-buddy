@@ -23,27 +23,26 @@ function localised(formatter: Intl.NumberFormat, value: number): string {
 		.join('');
 }
 
-/** XAF has no decimals; EUR and USD have 2. */
+const whole = (amount: string | number) => Math.floor(Number(amount));
+
+/** Whole units, rounded down. Dollars show as "$", not "US$". */
 export function formatCurrency(amount: string | number, currency: string): string {
-	const num = Number(amount);
+	const num = whole(amount);
 	if (isNaN(num)) return '–';
-	const decimals = currency === 'XAF' ? 0 : 2;
 	const formatter = new Intl.NumberFormat(intlLocale(), {
 		style: 'currency',
 		currency,
-		minimumFractionDigits: decimals,
-		maximumFractionDigits: decimals,
+		currencyDisplay: 'narrowSymbol',
+		minimumFractionDigits: 0,
+		maximumFractionDigits: 0,
 		useGrouping: true
 	});
 	return localised(formatter, num);
 }
 
-export function formatCompact(amount: string | number): string {
-	const formatter = new Intl.NumberFormat(intlLocale(), {
-		notation: 'compact',
-		maximumFractionDigits: 1
-	});
-	return localised(formatter, Number(amount));
+/** The same figure without its currency, where space is tight. */
+export function formatNumber(amount: string | number): string {
+	return localised(new Intl.NumberFormat(intlLocale(), { useGrouping: true }), whole(amount));
 }
 
 // A bare YYYY-MM-DD is read as UTC unless a time is given.
