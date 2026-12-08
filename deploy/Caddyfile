@@ -1,0 +1,25 @@
+# Caddy gets and renews the certificate for DOMAIN by itself.
+{$DOMAIN} {
+	encode zstd gzip
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+		# An uploaded SVG must not be able to run scripts.
+		header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+	}
+
+	@api path /api/* /admin /admin/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

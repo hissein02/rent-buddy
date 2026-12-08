@@ -1,0 +1,78 @@
+# Production: one domain, HTTPS handled by Caddy.
+#   docker compose --env-file .env.prod -f compose.prod.yml up -d --build
+name: rentbuddy-prod
+
+x-database-url: &database-url postgres://${POSTGRES_USER:-rentbuddy}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}@db:5432/${POSTGRES_DB:-rentbuddy}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rentbuddy}
+      POSTGRES_USER: ${POSTGRES_USER:-rentbuddy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rentbuddy} -d ${POSTGRES_DB:-rentbuddy}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+      target: prod
+    restart: always
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py collectstatic --noinput &&
+             gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+    environment:
+      DATABASE_URL: *database-url
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env.prod}
+      ALLOWED_HOSTS: ${DOMAIN:?set DOMAIN in .env.prod}
+      CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+      SETUP_TOKEN: ${SETUP_TOKEN:?set SETUP_TOKEN in .env.prod}
+    volumes:
+      - static_files:/app/staticfiles
+      - media_files:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./apps/web
+      target: prod
+      args:
+        VITE_API_URL: https://${DOMAIN}
+    restart: always
+    environment:
+      ORIGIN: https://${DOMAIN}
+    depends_on:
+      - api
+
+  proxy:
+    image: caddy:2-alpine
+    restart: always
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - static_files:/srv/static:ro
+      - media_files:/srv/media:ro
+      - caddy_data:/data # certificates
+    depends_on:
+      - api
+      - web
+
+volumes:
+  postgres_data:
+  static_files:
+  media_files:
+  caddy_data:

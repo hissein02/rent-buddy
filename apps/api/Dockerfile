@@ -19,7 +19,7 @@ RUN pip install -r requirements/production.txt && useradd --create-home app
 COPY . .
 # collectstatic needs a key to import the settings; it is not kept.
 RUN SECRET_KEY=build-only python manage.py collectstatic --noinput \
-    && mkdir -p media && chown app media
+    && mkdir -p media && chown -R app media staticfiles
 USER app
 EXPOSE 8000
 CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
