@@ -11,6 +11,7 @@
 	import Badge from '$lib/components/Badge.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import Drawer from '$lib/components/Drawer.svelte';
+	import NotesPanel from '$lib/components/NotesPanel.svelte';
 
 	let leases: Lease[] = [];
 	let count = 0;
@@ -24,9 +25,9 @@
 
 	$: availableUnits = unitOptions.filter((u) => !u.is_occupied);
 
-	$: canEdit = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	// Rent is a unit price per month; a period bills that times the interval.
 	$: newPeriodTotal =
@@ -37,34 +38,20 @@
 	// New lease modal
 	let showModal = false;
 	let saving = false;
-	let form = {
+	const blankForm = () => ({
 		unit: '',
 		tenant: '',
 		start_date: '',
 		end_date: '',
 		rent_unit_price: '',
-		currency: 'XAF',
-		billing_interval_months: 1,
-		billing_cycle_anchor: 'lease_start',
-		prorate_first_period: false,
-		deposit_amount: '0',
-		late_fee_type: 'none',
-		late_fee_value: '0',
-		late_fee_grace_period_days: 5
-	};
+		billing_interval_months: 1
+	});
+	let form = blankForm();
 
 	// Edit drawer
 	let showDrawer = false;
 	let editLease: Lease | null = null;
-	let editForm = {
-		end_date: '',
-		rent_unit_price: '',
-		deposit_amount: '',
-		late_fee_type: 'none',
-		late_fee_value: '0',
-		late_fee_grace_period_days: 5,
-		notes: ''
-	};
+	let editForm = { end_date: '', rent_unit_price: '' };
 	let editSaving = false;
 
 	// Terminate confirm
@@ -118,43 +105,33 @@
 
 	async function save() {
 		saving = true;
+		error = '';
 		try {
-			await api.leases.create({
+			const lease = await api.leases.create({
 				...form,
 				unit: Number(form.unit),
 				tenant: Number(form.tenant),
 				rent_unit_price: Number(form.rent_unit_price),
-				deposit_amount: Number(form.deposit_amount),
-				late_fee_value: Number(form.late_fee_value),
+				billing_interval_months: Number(form.billing_interval_months),
 				end_date: form.end_date || null
 			});
 			showModal = false;
-			form = {
-				unit: '', tenant: '', start_date: '', end_date: '',
-				rent_unit_price: '', currency: 'XAF', billing_interval_months: 1,
-				billing_cycle_anchor: 'lease_start', prorate_first_period: false,
-				deposit_amount: '0', late_fee_type: 'none', late_fee_value: '0',
-				late_fee_grace_period_days: 5
-			};
-			await load();
+			form = blankForm();
+			// Activate at once, so it shows up in the payment schedule.
+			await api.leases.activate(lease.id);
+			await Promise.all([load(), loadDropdowns()]);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Error';
+			await load();
 		} finally {
 			saving = false;
 		}
 	}
 
 	function openDrawer(lease: Lease) {
+		error = '';
 		editLease = lease;
-		editForm = {
-			end_date: lease.end_date ?? '',
-			rent_unit_price: lease.rent_unit_price,
-			deposit_amount: lease.deposit_amount,
-			late_fee_type: lease.late_fee_type,
-			late_fee_value: lease.late_fee_value,
-			late_fee_grace_period_days: lease.late_fee_grace_period_days,
-			notes: lease.notes ?? ''
-		};
+		editForm = { end_date: lease.end_date ?? '', rent_unit_price: lease.rent_unit_price };
 		showTerminateConfirm = false;
 		showDeleteConfirm = false;
 		forcePlan = null;
@@ -180,12 +157,7 @@
 		try {
 			await api.leases.update(editLease.id, {
 				end_date: editForm.end_date || null,
-				rent_unit_price: Number(editForm.rent_unit_price),
-				deposit_amount: Number(editForm.deposit_amount),
-				late_fee_type: editForm.late_fee_type,
-				late_fee_value: Number(editForm.late_fee_value),
-				late_fee_grace_period_days: editForm.late_fee_grace_period_days,
-				notes: editForm.notes
+				rent_unit_price: Number(editForm.rent_unit_price)
 			});
 			showDrawer = false;
 			await load();
@@ -355,69 +327,23 @@
 				<input id="l-end" class="input" type="date" bind:value={form.end_date} />
 			</div>
 		</div>
+		<p class="text-xs text-gray-500">{$t('rent.startDateHint')}</p>
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label class="label" for="l-rent">{$t('leases.rentAmount')}</label>
 				<input id="l-rent" class="input" type="number" step="0.01" bind:value={form.rent_unit_price} required />
 				{#if newPeriodTotal > 0 && Number(form.billing_interval_months) > 1}
 					<p class="mt-1 text-xs text-gray-500">
-						{$t('leases.rentPeriodTotal')}: {form.billing_interval_months} ×
-						{formatCurrency(String(form.rent_unit_price), form.currency)} =
-						{formatCurrency(String(newPeriodTotal), form.currency)}
+						{$t('leases.rentPeriodTotal')}: {formatCurrency(String(newPeriodTotal), 'XAF')}
 					</p>
 				{/if}
 			</div>
 			<div>
-				<label class="label" for="l-currency">{$t('leases.currency')}</label>
-				<select id="l-currency" class="input" bind:value={form.currency}>
-					<option value="XAF">XAF</option>
-					<option value="EUR">EUR</option>
-					<option value="USD">USD</option>
-				</select>
-			</div>
-		</div>
-		<div class="grid grid-cols-2 gap-3">
-			<div>
 				<label class="label" for="l-interval">{$t('leases.billingInterval')}</label>
-				<input id="l-interval" class="input" type="number" min="1" bind:value={form.billing_interval_months} />
-			</div>
-			<div>
-				<label class="label" for="l-anchor">{$t('leases.billingAnchor')}</label>
-				<select id="l-anchor" class="input" bind:value={form.billing_cycle_anchor}>
-					<option value="lease_start">{$t('leases.leaseStart')}</option>
-					<option value="month_start">{$t('leases.monthStart')}</option>
+				<select id="l-interval" class="input" bind:value={form.billing_interval_months}>
+					{#each [1, 3, 6, 12] as n}<option value={n}>{$t(`rent.every.m${n}`)}</option>{/each}
 				</select>
 			</div>
-		</div>
-		<div class="grid grid-cols-2 gap-3">
-			<div>
-				<label class="label" for="l-deposit">{$t('leases.depositAmount')}</label>
-				<input id="l-deposit" class="input" type="number" step="0.01" bind:value={form.deposit_amount} />
-			</div>
-			<div>
-				<label class="label" for="l-late-type">{$t('leases.lateFeeType')}</label>
-				<select id="l-late-type" class="input" bind:value={form.late_fee_type}>
-					<option value="none">{$t('leases.none')}</option>
-					<option value="fixed">{$t('leases.fixed')}</option>
-					<option value="percentage">{$t('leases.percentage')}</option>
-				</select>
-			</div>
-		</div>
-		{#if form.late_fee_type !== 'none'}
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label class="label" for="l-late-val">{$t('leases.lateFeeValue')}</label>
-					<input id="l-late-val" class="input" type="number" step="0.01" bind:value={form.late_fee_value} />
-				</div>
-				<div>
-					<label class="label" for="l-grace">{$t('leases.gracePeriodDays')}</label>
-					<input id="l-grace" class="input" type="number" bind:value={form.late_fee_grace_period_days} />
-				</div>
-			</div>
-		{/if}
-		<div class="flex items-center gap-2">
-			<input id="l-prorate" type="checkbox" bind:checked={form.prorate_first_period} class="h-4 w-4 border-gray-300 text-primary-600" />
-			<label for="l-prorate" class="text-sm text-gray-700">Prorate first period</label>
 		</div>
 	</form>
 	<svelte:fragment slot="footer">
@@ -431,6 +357,7 @@
 <!-- Edit / View drawer -->
 <Drawer
 	bind:open={showDrawer}
+	{error}
 	title={canEdit ? $t('leases.editLease') : $t('leases.title')}
 	subtitle={editLease ? `${editLease.tenant_name} · ${editLease.unit_name}` : ''}
 	on:close={() => (showDrawer = false)}
@@ -481,34 +408,9 @@
 					</p>
 				{/if}
 			</div>
-			<div>
-				<label class="label" for="el-deposit">{$t('leases.depositAmount')}</label>
-				<input id="el-deposit" class="input" type="number" step="0.01" bind:value={editForm.deposit_amount} disabled={!canEdit} />
-			</div>
-			<div>
-				<label class="label" for="el-late-type">{$t('leases.lateFeeType')}</label>
-				<select id="el-late-type" class="input" bind:value={editForm.late_fee_type} disabled={!canEdit}>
-					<option value="none">{$t('leases.none')}</option>
-					<option value="fixed">{$t('leases.fixed')}</option>
-					<option value="percentage">{$t('leases.percentage')}</option>
-				</select>
-			</div>
-			{#if editForm.late_fee_type !== 'none'}
-				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<label class="label" for="el-late-val">{$t('leases.lateFeeValue')}</label>
-						<input id="el-late-val" class="input" type="number" step="0.01" bind:value={editForm.late_fee_value} disabled={!canEdit} />
-					</div>
-					<div>
-						<label class="label" for="el-grace">{$t('leases.gracePeriodDays')}</label>
-						<input id="el-grace" class="input" type="number" bind:value={editForm.late_fee_grace_period_days} disabled={!canEdit} />
-					</div>
-				</div>
+			{#if editLease.notes}
+				<p class="whitespace-pre-wrap bg-gray-50 p-3 text-xs text-gray-600">{editLease.notes}</p>
 			{/if}
-			<div>
-				<label class="label" for="el-notes">{$t('common.notes')}</label>
-				<textarea id="el-notes" class="input" rows="2" bind:value={editForm.notes} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
-			</div>
 		</div>
 
 		<!-- Terminate confirm section -->
@@ -568,6 +470,10 @@
 
 	{/if}
 
+	{#if editLease}
+		<NotesPanel lease={editLease.id} />
+	{/if}
+
 	<!-- Record actions live in the body: an admin can have several of them and
 	     they must never push the footer's Save/Close out of the panel. -->
 	{#if editLease && (canEdit || canDelete)}
@@ -606,7 +512,7 @@
 	<svelte:fragment slot="footer">
 		<div class="action-bar">
 			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-			{#if canEdit && editLease?.status !== 'terminated' && editLease?.status !== 'expired'}
+			{#if canEdit && editLease?.status !== 'terminated'}
 				<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
 					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
 				</button>

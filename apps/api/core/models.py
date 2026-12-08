@@ -8,6 +8,7 @@ class Role(models.TextChoices):
     ACCOUNTANT = "accountant", "Accountant"
     AGENT = "agent", "Agent"
     READ_ONLY = "read_only", "Read Only"
+    OWNER = "owner", "Property Owner"
 
 
 class User(AbstractUser):
@@ -26,7 +27,7 @@ class User(AbstractUser):
 
     @property
     def can_write(self):
-        return self.role in (Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.AGENT)
+        return self.role in (Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.AGENT, Role.OWNER)
 
     @property
     def can_manage_finance(self):

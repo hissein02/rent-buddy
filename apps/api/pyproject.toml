@@ -12,9 +12,11 @@ ignore = ["E501", "B008", "DJ001"]
 "*/migrations/*" = ["E501"]
 
 [tool.ruff.lint.isort]
-known-django = ["django"]
-known-drf = ["rest_framework"]
 section-order = ["future", "standard-library", "django", "drf", "third-party", "first-party", "local-folder"]
+
+[tool.ruff.lint.isort.sections]
+django = ["django"]
+drf = ["rest_framework"]
 
 [tool.black]
 line-length = 100

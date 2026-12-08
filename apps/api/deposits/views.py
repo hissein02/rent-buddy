@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from core.permissions import CanManageFinance
 from .models import DepositTransaction
-from .serializers import DepositTransactionSerializer, DepositBalanceSerializer
+from .serializers import DepositTransactionSerializer
 from .services import get_deposit_balance, record_deposit_received, refund_deposit
 
 

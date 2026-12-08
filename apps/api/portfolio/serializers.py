@@ -1,22 +1,33 @@
 from rest_framework import serializers
 
+from core.scoping import ScopedRelationsMixin, scope_owners, scope_properties
 from .models import Owner, Property, Unit
 
 
-class OwnerSerializer(serializers.ModelSerializer):
+class OwnerSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
+    owner_hidden_fields = ("notes",)
+
     display_name = serializers.ReadOnlyField()
+    account_username = serializers.CharField(source="account.username", read_only=True, default=None)
 
     class Meta:
         model = Owner
         fields = [
             "id", "first_name", "last_name", "company_name", "is_company",
-            "email", "phone", "address", "notes", "display_name",
+            "email", "phone", "address", "notes", "display_name", "account_username",
             "created_at", "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
-class PropertySerializer(serializers.ModelSerializer):
+class OwnerAccessSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150)
+    password = serializers.CharField(write_only=True, min_length=8)
+
+
+class PropertySerializer(ScopedRelationsMixin, serializers.ModelSerializer):
+    scoped_relations = {"owner": scope_owners}
+
     owner_name = serializers.CharField(source="owner.display_name", read_only=True)
     full_address = serializers.ReadOnlyField()
     unit_count = serializers.SerializerMethodField()
@@ -34,7 +45,9 @@ class PropertySerializer(serializers.ModelSerializer):
         return obj.units.filter(is_active=True).count()
 
 
-class UnitSerializer(serializers.ModelSerializer):
+class UnitSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
+    scoped_relations = {"building": scope_properties}
+
     property_name = serializers.CharField(source="building.name", read_only=True)
     is_occupied = serializers.ReadOnlyField()
 

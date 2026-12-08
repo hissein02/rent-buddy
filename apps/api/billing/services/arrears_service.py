@@ -4,7 +4,7 @@ from decimal import Decimal
 from django.db.models import Sum, F
 
 from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
-from tenants.models import Lease, LeaseStatus
+from tenants.models import Lease
 
 
 def get_overdue_invoices(as_of_date: date = None):

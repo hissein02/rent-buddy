@@ -7,6 +7,7 @@ import environ
 env = environ.Env()
 
 DEBUG = False
+SECRET_KEY = env("SECRET_KEY")  # no default: refuse to start without one
 
 SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True

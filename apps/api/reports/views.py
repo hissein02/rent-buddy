@@ -2,236 +2,157 @@ import calendar
 import csv
 import io
 from datetime import date, timedelta
+from decimal import Decimal
 
+from django.db.models import F
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
+from billing.models import (
+    Invoice,
+    InvoiceLine,
+    InvoiceLineType,
+    InvoiceStatus,
+    Payment,
+    PaymentStatus,
+)
 from billing.services.arrears_service import get_portfolio_arrears_summary
+from billing.services.invoice_service import generate_due_invoices_for_all_active_leases
+from billing.services.rent_service import get_or_create_rent_due, mark_paid, undo_payments
 from tenants.models import Lease, LeaseStatus
-from core.permissions import CanManageFinance
+from tenants.services import close_ended_leases
+from core.permissions import CanManageFinance, CanWrite
+from core.scoping import scope_invoices, scope_leases, scope_units
+from portfolio.models import Unit
+from .serializers import MarkPaidSerializer
+
+
+def _sync_rent_due(user):
+    """Create any rent records that have fallen due, so the screens are current
+    even if the nightly job did not run."""
+    leases = scope_leases(Lease.objects.all(), user)
+    generate_due_invoices_for_all_active_leases(user, leases)
+    close_ended_leases(user, leases)
+
+
+def _by_currency(rows):
+    totals = {}
+    for currency, amount in rows:
+        totals[currency] = totals.get(currency, Decimal("0")) + amount
+    return [{"currency": c, "amount": str(a)} for c, a in sorted(totals.items())]
 
 
 class DashboardKPIView(APIView):
-    """Extended dashboard KPIs with trends and breakdowns."""
+    """Collected this month, what is overdue, and occupancy."""
     permission_classes = [IsAuthenticated]
+    owner_access = True
 
     def get(self, request):
-        from django.db.models import Sum, Count, Q, F
-        from django.db.models.functions import TruncMonth
-        from decimal import Decimal
-        from portfolio.models import Unit, Property
-        from tenants.models import Tenant
-
+        user = request.user
+        _sync_rent_due(user)
         today = date.today()
         month_start = today.replace(day=1)
-        last_day = calendar.monthrange(today.year, today.month)[1]
-        month_end = today.replace(day=last_day)
+        month_end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
 
-        # --- Core KPIs ---
-        active_leases = Lease.objects.filter(status=LeaseStatus.ACTIVE).count()
-
-        expiring_30d = Lease.objects.filter(
-            status=LeaseStatus.ACTIVE,
-            end_date__gte=today,
-            end_date__lte=today + timedelta(days=30),
-        ).count()
-
-        overdue_invoices = (
-            Invoice.objects.filter(due_date__lt=today)
-            .exclude(status__in=[InvoiceStatus.PAID, InvoiceStatus.VOID])
-        )
-        overdue_count = overdue_invoices.count()
-        overdue_agg = overdue_invoices.aggregate(
-            total=Sum("total_amount"),
-            paid=Sum("paid_amount"),
-        )
-        total_overdue_amount = max(
-            Decimal("0"),
-            (overdue_agg["total"] or Decimal("0")) - (overdue_agg["paid"] or Decimal("0")),
-        )
-
-        # Monthly invoices for the full current month
-        month_invoice_agg = (
-            Invoice.objects.filter(
-                due_date__gte=month_start,
-                due_date__lte=month_end,
-            )
-            .exclude(status=InvoiceStatus.VOID)
-            .aggregate(total=Sum("total_amount"), paid=Sum("paid_amount"))
-        )
-        monthly_invoiced = month_invoice_agg["total"] or Decimal("0")
-        monthly_collected = month_invoice_agg["paid"] or Decimal("0")  # actual paid this month
-
-        total_units = Unit.objects.filter(is_active=True).count()
-        occupied_units = (
-            Unit.objects.filter(is_active=True, leases__status=LeaseStatus.ACTIVE)
-            .distinct()
-            .count()
-        )
-        occupancy_rate = (occupied_units / total_units * 100) if total_units else 0
-
-        # Monthly expected rent from active leases
-        monthly_expected = (
-            Lease.objects.filter(status=LeaseStatus.ACTIVE)
-            .aggregate(total=Sum("rent_unit_price"))["total"]
-            or Decimal("0")
-        )
-
-        # Collection rate: actual paid vs total invoiced this month
-        collection_rate = (
-            round(float(monthly_collected) / float(monthly_invoiced) * 100, 1)
-            if monthly_invoiced > 0 else 0
-        )
-
-        tenant_count = Tenant.objects.filter(leases__status=LeaseStatus.ACTIVE).distinct().count()
-        property_count = Property.objects.count()
-
-        # --- Revenue Trend (last 12 months, by invoice due_date) ---
-        twelve_months_ago = (month_start - timedelta(days=365)).replace(day=1)
-        revenue_trend = list(
-            Invoice.objects.filter(
-                due_date__gte=twelve_months_ago,
-            )
-            .exclude(status=InvoiceStatus.VOID)
-            .annotate(month=TruncMonth("due_date"))
-            .values("month")
-            .annotate(amount=Sum("total_amount"))
-            .order_by("month")
-        )
-        revenue_trend_data = [
-            {"month": str(r["month"])[:10], "amount": str(r["amount"])}
-            for r in revenue_trend
-        ]
-
-        # --- Year Trend: all 12 months of current year (actual paid + expected/invoiced) ---
-        year_invoices = list(
-            Invoice.objects
-            .filter(due_date__year=today.year)
-            .exclude(status=InvoiceStatus.VOID)
-            .annotate(month=TruncMonth("due_date"))
-            .values("month")
-            .annotate(
-                expected=Sum("total_amount"),
-                actual=Sum("paid_amount"),
-            )
-            .order_by("month")
-        )
-        year_by_month = {str(r["month"])[:7]: r for r in year_invoices}
-        year_trend_data = []
-        for m in range(1, 13):
-            key = f"{today.year}-{m:02d}"
-            row = year_by_month.get(key, {})
-            year_trend_data.append({
-                "month": key,
-                "expected": str(row.get("expected") or Decimal("0")),
-                "actual": str(row.get("actual") or Decimal("0")),
-            })
-
-        # --- Month Tenants: invoices due this month ---
-        month_invoices_qs = (
-            Invoice.objects
-            .filter(due_date__gte=month_start, due_date__lte=month_end)
-            .exclude(status=InvoiceStatus.VOID)
-            .select_related("lease__tenant", "lease__unit__building")
-            .order_by("due_date", "lease__tenant__last_name")
-        )
-        month_tenants_data = [
-            {
-                "tenant": inv.lease.tenant.display_name,
-                "unit": inv.lease.unit.name,
-                "property": inv.lease.unit.building.name,
-                "amount": str(inv.total_amount),
-                "paid": str(inv.paid_amount),
-                "balance": str(inv.balance),
-                "status": inv.status,
-                "is_overdue": inv.is_overdue,
-                "due_date": str(inv.due_date),
-                "invoice_number": inv.invoice_number,
-                "currency": inv.currency,
-            }
-            for inv in month_invoices_qs
-        ]
-
-        # --- Payment Method Breakdown (last 12 months) ---
-        method_breakdown = list(
-            Payment.objects.filter(payment_date__gte=twelve_months_ago)
-            .exclude(status=PaymentStatus.VOID)
-            .values("payment_method")
-            .annotate(total=Sum("amount"), count=Count("id"))
-            .order_by("-total")
-        )
-        payment_methods = [
-            {"method": m["payment_method"], "amount": str(m["total"]), "count": m["count"]}
-            for m in method_breakdown
-        ]
-
-        # --- Invoice Status Distribution ---
-        status_counts = dict(
+        rent = scope_invoices(
             Invoice.objects.exclude(status=InvoiceStatus.VOID)
-            .values_list("status")
-            .annotate(c=Count("id"))
-            .values_list("status", "c")
-        )
-        invoice_statuses = {
-            "draft": status_counts.get(InvoiceStatus.DRAFT, 0),
-            "issued": status_counts.get(InvoiceStatus.ISSUED, 0),
-            "partially_paid": status_counts.get(InvoiceStatus.PARTIALLY_PAID, 0),
-            "paid": status_counts.get(InvoiceStatus.PAID, 0),
-            "overdue": overdue_count,
-        }
+            .filter(pk__in=InvoiceLine.objects.filter(
+                line_type=InvoiceLineType.RENT).values("invoice_id")),
+            user,
+        ).select_related("lease__tenant", "lease__unit__building")
 
-        # --- Top Properties by Revenue (last 12 months) ---
-        top_properties = list(
-            Payment.objects.filter(payment_date__gte=twelve_months_ago)
-            .exclude(status=PaymentStatus.VOID)
-            .values(
-                property_name=F("lease__unit__building__name"),
-                property_id=F("lease__unit__building_id"),
-            )
-            .annotate(revenue=Sum("amount"))
-            .order_by("-revenue")[:5]
+        this_month = list(rent.filter(due_date__range=(month_start, month_end)))
+        overdue = list(
+            rent.filter(due_date__lt=today, paid_amount__lt=F("total_amount"))
+            .order_by("due_date")
         )
-        top_props_data = []
-        for tp in top_properties:
-            prop_units = Unit.objects.filter(building_id=tp["property_id"], is_active=True).count()
-            prop_occupied = (
-                Unit.objects.filter(
-                    building_id=tp["property_id"],
-                    is_active=True,
-                    leases__status=LeaseStatus.ACTIVE,
-                ).distinct().count()
-            )
-            top_props_data.append({
-                "name": tp["property_name"],
-                "revenue": str(tp["revenue"]),
-                "total_units": prop_units,
-                "occupied_units": prop_occupied,
-            })
+
+        units = scope_units(Unit.objects.filter(is_active=True), user)
+        total_units = units.count()
+        occupied = units.filter(leases__status=LeaseStatus.ACTIVE).distinct().count()
+
+        expiring = scope_leases(
+            Lease.objects.filter(
+                status=LeaseStatus.ACTIVE,
+                end_date__lte=today + timedelta(days=60),
+            ),
+            user,
+        ).select_related("tenant", "unit__building").order_by("end_date")
 
         return Response({
-            "active_leases": active_leases,
-            "expiring_30d": expiring_30d,
-            "overdue_invoice_count": overdue_count,
-            "total_overdue_amount": str(total_overdue_amount),
-            "monthly_collected": str(monthly_collected),
-            "monthly_invoiced": str(monthly_invoiced),
-            "monthly_expected": str(monthly_expected.quantize(Decimal("0.01"))),
-            "collection_rate": collection_rate,
+            "collected_this_month": _by_currency((i.currency, i.paid_amount) for i in this_month),
+            "expected_this_month": _by_currency((i.currency, i.total_amount) for i in this_month),
+            "overdue_total": _by_currency((i.currency, i.balance) for i in overdue),
             "total_units": total_units,
-            "occupied_units": occupied_units,
-            "occupancy_rate": round(occupancy_rate, 1),
-            "tenant_count": tenant_count,
-            "property_count": property_count,
-            "revenue_trend": revenue_trend_data,
-            "year_trend": year_trend_data,
-            "month_tenants": month_tenants_data,
-            "payment_methods": payment_methods,
-            "invoice_statuses": invoice_statuses,
-            "top_properties": top_props_data,
+            "occupied_units": occupied,
+            "overdue": [
+                {
+                    "invoice_id": i.pk,
+                    "tenant": i.lease.tenant.display_name,
+                    "unit": i.lease.unit.name,
+                    "property": i.lease.unit.building.name,
+                    "due_date": str(i.due_date),
+                    "balance": str(i.balance),
+                    "amount": str(i.total_amount),
+                    "paid": str(i.paid_amount),
+                    "currency": i.currency,
+                }
+                for i in overdue
+            ],
+            "ending_soon": [
+                {
+                    "lease_id": lease.pk,
+                    "tenant": lease.tenant.display_name,
+                    "unit": lease.unit.name,
+                    "property": lease.unit.building.name,
+                    "end_date": str(lease.end_date),
+                }
+                for lease in expiring
+            ],
         })
+
+
+class MarkPaidView(APIView):
+    """Record rent received, by rent record or by lease + period start."""
+    permission_classes = [IsAuthenticated, CanWrite]
+    owner_access = True
+
+    def post(self, request):
+        serializer = MarkPaidSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        if data.get("invoice_id"):
+            invoice = get_object_or_404(
+                scope_invoices(Invoice.objects.all(), request.user), pk=data["invoice_id"]
+            )
+        else:
+            lease = get_object_or_404(
+                scope_leases(Lease.objects.all(), request.user), pk=data["lease_id"]
+            )
+            invoice = get_or_create_rent_due(lease, data["period_start"], request.user)
+        mark_paid(
+            invoice, request.user,
+            payment_date=data.get("payment_date") or date.today(),
+            payment_method=data["payment_method"],
+            amount=data.get("amount"),
+        )
+        return Response({"invoice_id": invoice.pk})
+
+
+class UndoPaymentView(APIView):
+    permission_classes = [IsAuthenticated, CanWrite]
+    owner_access = True
+
+    def post(self, request):
+        invoice = get_object_or_404(
+            scope_invoices(Invoice.objects.all(), request.user),
+            pk=request.data.get("invoice_id") or 0,
+        )
+        undo_payments(invoice, request.user)
+        return Response({"invoice_id": invoice.pk})
 
 
 class ArrearsReportView(APIView):
@@ -366,6 +287,7 @@ class InvoicesCsvExportView(APIView):
 class PaymentScheduleView(APIView):
     """Rent-roll style payment schedule across all active leases."""
     permission_classes = [IsAuthenticated]
+    owner_access = True
 
     def get(self, request):
         from .services import compute_payment_schedule
@@ -375,10 +297,12 @@ class PaymentScheduleView(APIView):
         property_id = request.query_params.get("property")
         property_id = int(property_id) if property_id else None
 
+        _sync_rent_due(request.user)
         schedule = compute_payment_schedule(
             months_back=months_back,
             months_ahead=months_ahead,
             property_id=property_id,
+            user=request.user,
         )
         return Response(schedule)
 

@@ -63,7 +63,9 @@
 		}
 	}
 
-	$: canEdit = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
+	$: canCreate = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: isAdmin = $currentUser?.role === 'admin';
 	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
 	$: canDelete = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
 
@@ -102,6 +104,7 @@
 	}
 
 	function openDrawer(owner: Owner) {
+		error = '';
 		editOwner = owner;
 		editForm = {
 			first_name: owner.first_name,
@@ -114,6 +117,8 @@
 			notes: owner.notes ?? ''
 		};
 		showDeleteConfirm = false;
+		access = { username: owner.account_username ?? '', password: '' };
+		accessMessage = '';
 		showDrawer = true;
 	}
 
@@ -128,6 +133,36 @@
 			error = e instanceof Error ? e.message : $t('common.somethingWentWrong');
 		} finally {
 			editSaving = false;
+		}
+	}
+
+	let access = { username: '', password: '' };
+	let accessMessage = '';
+
+	async function grantAccess() {
+		if (!editOwner) return;
+		error = '';
+		accessMessage = '';
+		try {
+			editOwner = await api.owners.grantAccess(editOwner.id, access);
+			access = { username: editOwner.account_username ?? '', password: '' };
+			accessMessage = $t('access.saved');
+			await load();
+		} catch (e) {
+			accessMessage = e instanceof Error ? e.message : $t('common.somethingWentWrong');
+		}
+	}
+
+	async function revokeAccess() {
+		if (!editOwner || !confirm($t('access.revokeConfirm'))) return;
+		try {
+			await api.owners.revokeAccess(editOwner.id);
+			editOwner = { ...editOwner, account_username: null };
+			access = { username: '', password: '' };
+			accessMessage = '';
+			await load();
+		} catch (e) {
+			accessMessage = e instanceof Error ? e.message : $t('common.somethingWentWrong');
 		}
 	}
 
@@ -147,7 +182,7 @@
 				<h1 class="text-2xl font-bold text-white">{$t('owners.title')}</h1>
 				<p class="mt-1 text-sm" style="color: #9dd1f1">{$t('owners.subtitle')}</p>
 			</div>
-			{#if canEdit}
+			{#if canCreate}
 				<div class="flex-shrink-0">
 					<button
 						on:click={() => (showModal = true)}
@@ -241,6 +276,7 @@
 <!-- Edit / View drawer -->
 <Drawer
 	bind:open={showDrawer}
+	{error}
 	title={canEdit ? $t('owners.editOwner') : $t('owners.title')}
 	subtitle={editOwner?.display_name ?? ''}
 	on:close={() => (showDrawer = false)}
@@ -290,13 +326,35 @@
 			<label class="label" for="e-address">{$t('properties.addressLine1')}</label>
 			<textarea id="e-address" class="input" rows="2" bind:value={editForm.address} disabled={!canEdit}></textarea>
 		</div>
+		{#if $currentUser?.role !== 'owner'}
 		<div>
 			<label class="label" for="e-notes">Notes</label>
 			<textarea id="e-notes" class="input" rows="2" bind:value={editForm.notes} disabled={!canEdit}></textarea>
 		</div>
+		{/if}
 	</div>
 	<!-- Record actions live in the body, so the footer can never overflow -->
-	{#if canDelete && editOwner}
+	{#if isAdmin && editOwner}
+		<section class="mt-6 border-t border-gray-200 pt-4">
+			<h3 class="text-sm font-semibold text-gray-900">{$t('access.title')}</h3>
+			<p class="mb-3 text-xs text-gray-500">{$t('access.hint')}</p>
+			<div class="grid grid-cols-2 gap-2">
+				<input class="input" bind:value={access.username} placeholder={$t('access.username')} aria-label={$t('access.username')} autocomplete="off" />
+				<input class="input" type="password" bind:value={access.password} placeholder={$t('access.password')} aria-label={$t('access.password')} autocomplete="new-password" />
+			</div>
+			<div class="mt-2 flex gap-2">
+				<button class="btn-secondary btn-sm" on:click={grantAccess} disabled={!access.username || access.password.length < 8}>
+					{editOwner.account_username ? $t('access.reset') : $t('access.give')}
+				</button>
+				{#if editOwner.account_username}
+					<button class="btn-danger-quiet btn-sm" on:click={revokeAccess}>{$t('access.revoke')}</button>
+				{/if}
+			</div>
+			{#if accessMessage}<p class="mt-2 text-xs text-gray-700">{accessMessage}</p>{/if}
+		</section>
+	{/if}
+
+	{#if canDelete && canCreate && editOwner}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.dangerZone')}</p>
 			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>

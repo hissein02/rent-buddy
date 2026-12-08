@@ -1,12 +1,13 @@
-from datetime import date
 
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
 from core.mixins import AuditedDestroyMixin
-from core.permissions import CanWriteManagerDelete, IsAdminRole, IsManagerOrAbove
+from core.permissions import CanManageLease, CanWriteManagerDelete, IsAdminRole
+from core.scoping import is_owner, scope_leases, scope_tenants
 from .filters import TenantFilter, LeaseFilter
 from .models import Tenant, Lease
 from .serializers import (
@@ -18,6 +19,7 @@ from .serializers import (
 )
 from .services import (
     activate_lease,
+    reopen_if_extended,
     force_delete_lease,
     get_lease_deletion_plan,
     renew_lease,
@@ -33,6 +35,17 @@ class TenantViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     search_fields = ["first_name", "last_name", "company_name", "email", "phone"]
     ordering_fields = ["last_name", "company_name", "created_at"]
     ordering = ["last_name"]
+    owner_access = True
+
+    def get_queryset(self):
+        return scope_tenants(super().get_queryset(), self.request.user)
+
+    def check_object_permissions(self, request, obj):
+        super().check_object_permissions(request, obj)
+        # A tenant who also rents from someone else is read-only for an owner.
+        if is_owner(request.user) and request.method not in SAFE_METHODS:
+            if obj.leases.exclude(unit__building__owner__account=request.user).exists():
+                raise PermissionDenied("This tenant also rents from another owner.")
 
 
 class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
@@ -43,12 +56,22 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     search_fields = ["tenant__first_name", "tenant__last_name", "tenant__company_name", "unit__name"]
     ordering_fields = ["start_date", "end_date", "rent_unit_price", "created_at"]
     ordering = ["-created_at"]
+    owner_access = True
+
+    def get_queryset(self):
+        return scope_leases(super().get_queryset(), self.request.user)
+
+    def perform_update(self, serializer):
+        old_end = serializer.instance.end_date
+        lease = serializer.save()
+        if lease.end_date != old_end:
+            reopen_if_extended(lease)
 
     @action(
         detail=True,
         methods=["post"],
         url_path="activate",
-        permission_classes=[IsAuthenticated, IsManagerOrAbove],
+        permission_classes=[IsAuthenticated, CanManageLease],
     )
     def activate(self, request, pk=None):
         lease = self.get_object()
@@ -59,7 +82,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
         detail=True,
         methods=["post"],
         url_path="terminate",
-        permission_classes=[IsAuthenticated, IsManagerOrAbove],
+        permission_classes=[IsAuthenticated, CanManageLease],
     )
     def terminate(self, request, pk=None):
         lease = self.get_object()
@@ -107,7 +130,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
         detail=True,
         methods=["post"],
         url_path="renew",
-        permission_classes=[IsAuthenticated, IsManagerOrAbove],
+        permission_classes=[IsAuthenticated, CanManageLease],
     )
     def renew(self, request, pk=None):
         lease = self.get_object()

@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:22-alpine AS base
 WORKDIR /app
 COPY package.json package-lock.json* ./
 # Use npm install so the lockfile is created if it doesn't exist yet
@@ -13,7 +13,7 @@ FROM base AS build
 COPY . .
 RUN npm run build
 
-FROM node:20-alpine AS prod
+FROM node:22-alpine AS prod
 WORKDIR /app
 COPY --from=build /app/build ./build
 COPY --from=build /app/package.json ./

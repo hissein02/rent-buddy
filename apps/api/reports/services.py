@@ -4,14 +4,16 @@ Generates a rent-roll style schedule showing past invoices and projected
 future billing periods for all active leases, grouped by property → unit.
 """
 
-import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
+from django.db.models import Q
 
+from core.scoping import scope_leases
 from billing.models import Invoice, InvoiceStatus, InvoiceLineType
 from tenants.models import Lease, LeaseStatus, BillingCycleAnchor
+from tenants.services import following_period_start
 
 
 def _iter_billing_periods(lease: Lease, window_start: date, window_end: date):
@@ -19,8 +21,6 @@ def _iter_billing_periods(lease: Lease, window_start: date, window_end: date):
 
     Handles both LEASE_START and MONTH_START anchors, including prorated stubs.
     """
-    interval = lease.billing_interval_months
-
     if lease.billing_cycle_anchor == BillingCycleAnchor.MONTH_START:
         # Possible prorated stub first
         if lease.prorate_first_period and lease.start_date.day != 1:
@@ -40,7 +40,7 @@ def _iter_billing_periods(lease: Lease, window_start: date, window_end: date):
     lease_end = lease.end_date or (window_end + relativedelta(months=6))  # project well past window
 
     while cursor <= window_end and cursor <= lease_end:
-        period_end = cursor + relativedelta(months=interval) - timedelta(days=1)
+        period_end = following_period_start(lease, cursor) - timedelta(days=1)
         if lease.end_date and period_end > lease.end_date:
             period_end = lease.end_date
 
@@ -76,6 +76,7 @@ def compute_payment_schedule(
     months_back: int = 3,
     months_ahead: int = 6,
     property_id: int | None = None,
+    user=None,
 ) -> dict:
     """Compute a full payment schedule for all active leases.
 
@@ -96,10 +97,20 @@ def compute_payment_schedule(
         cursor += relativedelta(months=1)
 
     # Query leases
+    ended_with_rent = Invoice.objects.filter(
+        period_start__range=(window_start, window_end), lines__line_type=InvoiceLineType.RENT
+    ).exclude(status=InvoiceStatus.VOID)
     leases_qs = (
-        Lease.objects.filter(status=LeaseStatus.ACTIVE)
+        Lease.objects.filter(
+            Q(status=LeaseStatus.ACTIVE)
+            | Q(
+                status__in=[LeaseStatus.EXPIRED, LeaseStatus.TERMINATED],
+                pk__in=ended_with_rent.values("lease_id"),
+            )
+        )
         .select_related("unit__building", "tenant")
     )
+    leases_qs = scope_leases(leases_qs, user)
     if property_id:
         leases_qs = leases_qs.filter(unit__building_id=property_id)
 
@@ -111,10 +122,10 @@ def compute_payment_schedule(
         .filter(lines__line_type=InvoiceLineType.RENT)
         .distinct()
     )
-    # Build lookup: (lease_id, period_start) -> invoice
-    invoice_map: dict[tuple[int, date], Invoice] = {}
+    # Build lookup: (lease_id, YYYY-MM) -> invoice
+    invoice_map: dict[tuple[int, str], Invoice] = {}
     for inv in invoices:
-        invoice_map[(inv.lease_id, inv.period_start)] = inv
+        invoice_map[(inv.lease_id, _get_month_key(inv.period_start))] = inv
 
     # Group by property
     property_map: dict[int, dict] = {}
@@ -144,7 +155,11 @@ def compute_payment_schedule(
                 continue  # avoid duplicates (stub + full in same month edge case)
             month_set.add(month_key)
 
-            invoice = invoice_map.get((lease.id, period_start))
+            invoice = invoice_map.get((lease.id, month_key))
+            if invoice:
+                period_start, period_end = invoice.period_start, invoice.period_end
+            elif lease.status != LeaseStatus.ACTIVE:
+                continue  # an ended lease only shows what was actually recorded
             status = _period_status(invoice, today)
 
             if invoice:
@@ -156,7 +171,7 @@ def compute_payment_schedule(
                 amount = str(lease.rent_period_total)
                 paid = None
                 invoice_id = None
-                status = "future"
+                status = "overdue" if period_start < today else "future"
 
             periods.append({
                 "month": month_key,
@@ -172,12 +187,12 @@ def compute_payment_schedule(
             # Update summary
             amt = Decimal(amount)
             summary["total_expected"] += amt
-            if status == "paid":
-                summary["total_paid"] += amt
-            elif status == "overdue":
-                summary["total_overdue"] += amt
-            elif status == "future":
+            received = Decimal(paid or "0")
+            summary["total_paid"] += received
+            if status == "future":
                 summary["total_upcoming"] += amt
+            elif period_start < today:
+                summary["total_overdue"] += max(Decimal("0"), amt - received)
 
         # Fill missing months with no_lease
         period_months = {p["month"] for p in periods}

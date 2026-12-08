@@ -1,6 +1,5 @@
 import random
 import string
-from datetime import date
 from decimal import Decimal
 
 import factory
@@ -8,13 +7,10 @@ from factory.django import DjangoModelFactory
 
 from billing.models import (
     Invoice,
-    InvoiceLine,
     InvoiceStatus,
-    InvoiceLineType,
     Payment,
     PaymentStatus,
     PaymentMethod,
-    Allocation,
 )
 from tenants.tests.factories import LeaseFactory, UserFactory
 

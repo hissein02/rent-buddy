@@ -3,7 +3,7 @@ Seed command: python manage.py seed_data
 Creates demo data for development: 2 owners, 3 properties, 10 units, 5 tenants, 5 active leases.
 """
 import random
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -69,7 +69,7 @@ class Command(BaseCommand):
         if created:
             admin.set_password("Admin1234!")
             admin.save()
-            self.stdout.write(f"Created admin user: admin / Admin1234!")
+            self.stdout.write("Created admin user: admin / Admin1234!")
 
         manager, created = User.objects.get_or_create(
             username="manager",
@@ -120,6 +120,16 @@ class Command(BaseCommand):
                 "is_company": True,
             },
         )
+
+        relative, created = User.objects.get_or_create(
+            username="owner", defaults={"role": "owner", "first_name": "Jean-Pierre"}
+        )
+        if created:
+            relative.set_password("Owner1234!")
+            relative.save()
+            owner1.account = relative
+            owner1.save(update_fields=["account"])
+            self.stdout.write("Created owner user: owner / Owner1234!")
 
         # ------------------------------------------------------------------ #
         # Properties                                                            #

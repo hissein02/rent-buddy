@@ -392,6 +392,7 @@ class InvoiceEmailTestView(APIView):
 
 
 class BrandingView(APIView):
+    owner_access = True
     """GET public branding info (no auth required). Returns display_name and logo_url."""
 
     permission_classes = []  # public, no auth required

@@ -2,19 +2,21 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
 	import { onMount } from 'svelte';
-	import { t } from 'svelte-i18n';
+	import { locale, t } from 'svelte-i18n';
+	import { setLocale } from '$lib/i18n';
 	import { api, mediaUrl } from '$lib/api/client';
-	import { currentUser, setUser, companyInfo, setCompanyInfo } from '$lib/stores/auth';
+	import { currentUser, setUser } from '$lib/stores/auth';
 
 	let collapsed = false;
+	let brand: { display_name: string; logo_url: string | null } | null = null;
 
 	onMount(async () => {
 		const stored = localStorage.getItem('sidebar-collapsed');
 		if (stored !== null) collapsed = stored === 'true';
 		try {
-			const [user, company] = await Promise.all([api.me(), api.settings.getCompany()]);
+			const [user, company] = await Promise.all([api.me(), api.branding()]);
 			setUser(user);
-			setCompanyInfo(company);
+			brand = company;
 		} catch {
 			goto('/login');
 		}
@@ -50,21 +52,6 @@
 			]
 		},
 		{
-			labelKey: 'nav.finance',
-			items: [
-				{
-					href: '/billing/invoices',
-					labelKey: 'nav.invoices',
-					icon: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z'
-				},
-				{
-					href: '/billing/payments',
-					labelKey: 'nav.payments',
-					icon: 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z'
-				}
-			]
-		},
-		{
 			labelKey: 'nav.portfolio',
 			items: [
 				{
@@ -93,30 +80,14 @@
 					icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
 				}
 			]
-		},
-		{
-			labelKey: 'nav.analytics',
-			items: [
-				{
-					href: '/reports',
-					labelKey: 'nav.reports',
-					icon: 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z'
-				}
-			]
 		}
 	];
-
-	const adminItem = {
-		href: '/admin',
-		labelKey: 'nav.admin',
-		icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z M15 12a3 3 0 11-6 0 3 3 0 016 0z'
-	};
 
 	$: currentPath = $page.url.pathname;
 </script>
 
 <svelte:head>
-	<title>{$companyInfo?.display_name || $t('common.appName')}</title>
+	<title>{brand?.display_name || $t('common.appName')}</title>
 </svelte:head>
 
 <div class="app-shell">
@@ -127,8 +98,8 @@
 		<div class="brand">
 			{#if !collapsed}
 				<div class="brand-logo">
-					{#if $companyInfo?.logo_url}
-						<img src={mediaUrl($companyInfo.logo_url)} alt="logo" class="logo-img" />
+					{#if brand?.logo_url}
+						<img src={mediaUrl(brand.logo_url)} alt="logo" class="logo-img" />
 					{:else}
 						<div class="logo-icon">
 							<svg class="icon-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -138,7 +109,7 @@
 						</div>
 					{/if}
 				</div>
-				<span class="brand-name">{$companyInfo?.display_name || 'RealEstate'}</span>
+				<span class="brand-name">{brand?.display_name || 'RealEstate'}</span>
 				<button class="collapse-btn" on:click={toggleSidebar} title={$t('common.close')}>
 					<svg class="icon-xs" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -146,8 +117,8 @@
 				</button>
 			{:else}
 				<button class="expand-btn" on:click={toggleSidebar} title={$t('nav.overview')}>
-					{#if $companyInfo?.logo_url}
-						<img src={mediaUrl($companyInfo.logo_url)} alt="logo" class="logo-img-sm" />
+					{#if brand?.logo_url}
+						<img src={mediaUrl(brand.logo_url)} alt="logo" class="logo-img-sm" />
 					{:else}
 						<div class="logo-icon-sm">
 							<svg class="icon-xs" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -179,19 +150,14 @@
 				</div>
 			{/each}
 
-			{#if $currentUser?.role === 'admin'}
-				{@const active = currentPath.startsWith(adminItem.href)}
-				<div class="nav-section">
-					{#if !collapsed}<p class="section-label">{$t('nav.settings')}</p>{/if}
-					<a href={adminItem.href} class="nav-link" class:active title={collapsed ? $t(adminItem.labelKey) : ''}>
-						<svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d={adminItem.icon} />
-						</svg>
-						{#if !collapsed}<span>{$t(adminItem.labelKey)}</span>{/if}
-					</a>
-				</div>
-			{/if}
+
 		</nav>
+
+		<button
+			class="px-4 py-2 text-left text-xs uppercase opacity-60 hover:opacity-100"
+			style="color: inherit"
+			on:click={() => setLocale($locale === 'fr' ? 'en' : 'fr')}
+		>{$locale === 'fr' ? 'EN' : 'FR'}</button>
 
 		<!-- User -->
 		<div class="user-area">

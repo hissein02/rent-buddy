@@ -1,6 +1,7 @@
 import logging
 
 from celery import shared_task
+from django.conf import settings
 from django.contrib.auth import get_user_model
 
 logger = logging.getLogger(__name__)
@@ -24,9 +25,12 @@ def _get_system_user():
 def generate_due_invoices():
     """Generate all invoices due today for active leases."""
     from billing.services.invoice_service import generate_due_invoices_for_all_active_leases
+    from tenants.models import Lease
+    from tenants.services import close_ended_leases
 
     actor = _get_system_user()
     generated = generate_due_invoices_for_all_active_leases(actor)
+    close_ended_leases(actor, Lease.objects.all())
     logger.info("Generated %d invoices", len(generated))
     return {"generated": len(generated)}
 
@@ -37,6 +41,9 @@ def generate_late_fees():
     from billing.models import Invoice, InvoiceStatus
     from billing.services.invoice_service import generate_late_fee_for_invoice
     from django.utils import timezone
+
+    if not settings.LATE_FEES_ENABLED:
+        return {"generated": 0}
 
     today = timezone.now().date()
     actor = _get_system_user()

@@ -40,7 +40,7 @@
 		try {
 			await api.login(username, password, rememberMe);
 			setUser(await api.me());
-			goto('/dashboard');
+			goto('/schedule');
 		} catch (e) {
 			// Deliberately non-specific: never reveal whether the account exists.
 			error = e instanceof Error && e.message ? e.message : $t('login.error');

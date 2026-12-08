@@ -3,6 +3,7 @@
 	import { api } from '$lib/api/client';
 	import type { Property, Owner } from '$lib/api/types';
 	import { currentUser } from '$lib/stores/auth';
+	import NotesPanel from '$lib/components/NotesPanel.svelte';
 	import DataTable from '$lib/components/DataTable.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -63,9 +64,9 @@
 		}
 	}
 
-	$: canEdit = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -109,6 +110,7 @@
 	}
 
 	function openDrawer(property: Property) {
+		error = '';
 		editProperty = property;
 		editForm = {
 			name: property.name,
@@ -257,6 +259,7 @@
 <!-- Edit / View drawer -->
 <Drawer
 	bind:open={showDrawer}
+	{error}
 	title={canEdit ? $t('properties.editProperty') : $t('nav.properties')}
 	subtitle={editProperty?.name ?? ''}
 	on:close={() => (showDrawer = false)}
@@ -312,6 +315,10 @@
 		</div>
 	</div>
 	<!-- Record actions live in the body, so the footer can never overflow -->
+	{#if editProperty}
+		<NotesPanel property={editProperty.id} />
+	{/if}
+
 	{#if canDelete && editProperty}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.dangerZone')}</p>

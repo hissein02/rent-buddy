@@ -44,7 +44,7 @@ class CanWrite(BasePermission):
             return False
         if request.method in SAFE_METHODS:
             return True
-        return request.user.role in (Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.AGENT)
+        return request.user.can_write
 
 
 class IsAuthenticatedReadOnly(BasePermission):
@@ -57,7 +57,7 @@ class IsAuthenticatedReadOnly(BasePermission):
 
 
 class CanWriteManagerDelete(BasePermission):
-    """Read: any authenticated user. Create/update: writers. Delete: admin or manager.
+    """Read: any authenticated user. Create/update: writers. Delete: admin, manager, or the owner of the record.
 
     Deleting is irreversible, so accountants and agents keep create/update but
     cannot remove records.
@@ -69,5 +69,21 @@ class CanWriteManagerDelete(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         if request.method == "DELETE":
-            return request.user.role in (Role.ADMIN, Role.MANAGER)
-        return request.user.role in (Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.AGENT)
+            return request.user.role in (Role.ADMIN, Role.MANAGER, Role.OWNER)
+        return request.user.can_write
+
+
+class CanManageLease(BasePermission):
+    """Activate, terminate, renew. Owner accounts are limited by the queryset."""
+
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.role in (Role.ADMIN, Role.MANAGER, Role.OWNER)
+        )
+
+
+class NotOwnerAccount(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.role != Role.OWNER)

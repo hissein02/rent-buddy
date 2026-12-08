@@ -1,4 +1,3 @@
-import calendar
 from datetime import date, timedelta
 from decimal import Decimal
 from typing import Optional
@@ -10,6 +9,21 @@ from audit.models import AuditLog, AuditAction
 from .models import Lease, LeaseStatus, BillingCycleAnchor
 
 
+def following_period_start(lease: Lease, period_start: date) -> date:
+    """First day of the period after the one starting on `period_start`."""
+    following = period_start + relativedelta(months=lease.billing_interval_months)
+    # A lease anchored on the 29th-31st is clamped by short months; return to
+    # its own day afterwards instead of staying on the 28th for good.
+    anchor_day = lease.start_date.day
+    if (
+        lease.billing_cycle_anchor == BillingCycleAnchor.LEASE_START
+        and anchor_day > 28
+        and period_start.day >= 28
+    ):
+        following += relativedelta(day=anchor_day)
+    return following
+
+
 def get_next_invoice_period_start(lease: Lease) -> Optional[date]:
     """
     Returns the period_start for the next invoice to be generated, or None if none is due.
@@ -19,10 +33,6 @@ def get_next_invoice_period_start(lease: Lease) -> Optional[date]:
         return None
 
     today = date.today()
-
-    # If lease has a fixed end date already in the past, no more invoices
-    if lease.end_date and lease.end_date < today:
-        return None
 
     from billing.models import Invoice, InvoiceStatus, InvoiceLineType
 
@@ -72,12 +82,55 @@ def get_next_invoice_period_start(lease: Lease) -> Optional[date]:
     return candidate
 
 
+def close_ended_leases(actor, leases) -> None:
+    """End every active lease whose end date has passed."""
+    from billing.services.invoice_service import generate_due_invoices_for_all_active_leases
+
+    ended = leases.filter(status=LeaseStatus.ACTIVE, end_date__lt=date.today())
+    for lease in ended:
+        with transaction.atomic():
+            # Record anything still missing while the lease can still be billed.
+            generate_due_invoices_for_all_active_leases(actor, Lease.objects.filter(pk=lease.pk))
+            was_terminated = AuditLog.objects.filter(
+                action=AuditAction.TERMINATE_LEASE, object_type="Lease", object_id=str(lease.pk)
+            ).exists()
+            lease.status = LeaseStatus.TERMINATED if was_terminated else LeaseStatus.EXPIRED
+            lease.save(update_fields=["status", "updated_at"])
+            AuditLog.objects.create(
+                actor=actor,
+                action=AuditAction.UPDATE,
+                object_type="Lease",
+                object_id=str(lease.pk),
+                object_repr=str(lease),
+                reason="End date passed",
+            )
+
+
+def reopen_if_extended(lease: Lease) -> None:
+    """An expired lease whose end date was moved forward becomes active again."""
+    if lease.status != LeaseStatus.EXPIRED:
+        return
+    if lease.end_date and lease.end_date < date.today():
+        return
+    type(lease.unit).objects.select_for_update().get(pk=lease.unit_id)
+    if Lease.objects.filter(unit_id=lease.unit_id, status=LeaseStatus.ACTIVE).exists():
+        raise ValueError("This unit already has another active lease.")
+    lease.status = LeaseStatus.ACTIVE
+    lease.save(update_fields=["status", "updated_at"])
+
+
 def activate_lease(lease: Lease, actor) -> Lease:
     """Transition a lease from DRAFT to ACTIVE and generate initial invoices."""
     if lease.status != LeaseStatus.DRAFT:
         raise ValueError(f"Cannot activate lease in status '{lease.status}'.")
 
     with transaction.atomic():
+        # Lock the unit so two activations cannot both pass the check.
+        type(lease.unit).objects.select_for_update().get(pk=lease.unit_id)
+        close_ended_leases(actor, Lease.objects.filter(unit_id=lease.unit_id))
+        if Lease.objects.filter(unit_id=lease.unit_id, status=LeaseStatus.ACTIVE).exists():
+            raise ValueError("This unit already has an active lease.")
+
         lease.status = LeaseStatus.ACTIVE
         lease.save(update_fields=["status", "updated_at"])
 
@@ -103,9 +156,32 @@ def terminate_lease(lease: Lease, reason: str, termination_date: date, actor) ->
     if lease.status != LeaseStatus.ACTIVE:
         raise ValueError(f"Cannot terminate lease in status '{lease.status}'.")
 
+    if termination_date < lease.start_date:
+        raise ValueError("The termination date is before the lease starts.")
+
+    from billing.models import Invoice, InvoiceLineType, InvoiceStatus
+    from billing.services.invoice_service import (
+        generate_due_invoices_for_all_active_leases,
+        void_invoice,
+    )
+
     with transaction.atomic():
-        lease.status = LeaseStatus.TERMINATED
         lease.end_date = termination_date
+        lease.save(update_fields=["end_date", "updated_at"])
+        generate_due_invoices_for_all_active_leases(actor, Lease.objects.filter(pk=lease.pk))
+        not_owed = Invoice.objects.filter(
+            pk__in=Invoice.objects.filter(
+                lease=lease, lines__line_type=InvoiceLineType.RENT
+            ).values("pk"),
+            period_start__gt=termination_date,
+            paid_amount=0,
+        ).exclude(status=InvoiceStatus.VOID)
+        for invoice in not_owed:
+            void_invoice(invoice, "Lease terminated before this period", actor)
+
+        # A date still ahead: stays active until it passes (close_ended_leases).
+        if termination_date <= date.today():
+            lease.status = LeaseStatus.TERMINATED
         lease.notes = f"{lease.notes}\n[TERMINATED {termination_date}] {reason}".strip()
         lease.save(update_fields=["status", "end_date", "notes", "updated_at"])
 

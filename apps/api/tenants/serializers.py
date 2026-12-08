@@ -1,9 +1,12 @@
 from rest_framework import serializers
 
+from core.scoping import ScopedRelationsMixin, scope_tenants, scope_units
 from .models import Tenant, Lease
 
 
-class TenantSerializer(serializers.ModelSerializer):
+class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
+    owner_hidden_fields = ("notes",)
+
     display_name = serializers.ReadOnlyField()
 
     class Meta:
@@ -15,8 +18,15 @@ class TenantSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    def create(self, validated_data):
+        validated_data["created_by"] = self.context["request"].user
+        return super().create(validated_data)
 
-class LeaseSerializer(serializers.ModelSerializer):
+
+class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
+    scoped_relations = {"unit": scope_units, "tenant": scope_tenants}
+    owner_hidden_fields = ("notes",)
+
     tenant_name = serializers.CharField(source="tenant.display_name", read_only=True)
     unit_name = serializers.CharField(source="unit.__str__", read_only=True)
     monthly_rent_equivalent = serializers.ReadOnlyField()
@@ -34,7 +44,14 @@ class LeaseSerializer(serializers.ModelSerializer):
             "monthly_rent_equivalent",
             "created_by", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "created_by", "created_at", "updated_at", "renewed_from"]
+        read_only_fields = ["id", "status", "created_by", "created_at", "updated_at", "renewed_from"]
+
+    def validate(self, attrs):
+        start = attrs.get("start_date", getattr(self.instance, "start_date", None))
+        end = attrs.get("end_date", getattr(self.instance, "end_date", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"end_date": "The end date is before the start date."})
+        return attrs
 
     def create(self, validated_data):
         validated_data["created_by"] = self.context["request"].user

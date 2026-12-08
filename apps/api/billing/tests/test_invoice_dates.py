@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from audit.models import AuditAction, AuditLog
-from billing.models import Invoice, InvoiceStatus
+from billing.models import InvoiceStatus
 from billing.services.invoice_service import (
     generate_invoice,
     generate_late_fee_for_invoice,

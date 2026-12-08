@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -23,10 +24,13 @@ User = get_user_model()
 class LoginView(TokenObtainPairView):
     """JWT login — returns access + refresh tokens."""
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
 
 
 class LogoutView(APIView):
     """Blacklist the refresh token on logout."""
+    owner_access = True
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -43,6 +47,7 @@ class LogoutView(APIView):
 
 class MeView(APIView):
     """Return the current authenticated user."""
+    owner_access = True
     permission_classes = [IsAuthenticated]
 
     def get(self, request):

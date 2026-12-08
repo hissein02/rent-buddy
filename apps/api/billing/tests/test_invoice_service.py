@@ -1,5 +1,5 @@
 import pytest
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from billing.models import Invoice, InvoiceStatus, InvoiceLineType

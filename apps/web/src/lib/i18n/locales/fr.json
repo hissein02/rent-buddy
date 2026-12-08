@@ -854,5 +854,72 @@
     "deposit_transaction_other": "transactions de dépôt",
     "invoice_line_one": "ligne de facture",
     "invoice_line_other": "lignes de facture"
+  },
+  "notes": {
+    "title": "Notes",
+    "add": "Ajouter",
+    "edit": "Modifier",
+    "date": "Date",
+    "category": "Catégorie",
+    "placeholder": "Que s'est-il passé, ou que faut-il retenir ?",
+    "share": "Partager avec le propriétaire",
+    "shared": "partagée",
+    "empty": "Aucune note.",
+    "categories": {
+      "general": "Général",
+      "maintenance": "Entretien",
+      "contract": "Contrat"
+    }
+  },
+  "rent": {
+    "scheduleHint": "Cliquez sur un mois pour enregistrer ou annuler un paiement",
+    "periodStart": "Début de période",
+    "rent": "Loyer",
+    "received": "Reçu",
+    "amount": "Montant",
+    "date": "Payé le",
+    "method": "Mode",
+    "markPaid": "Marquer comme payé",
+    "undo": "Annuler le paiement",
+    "undoConfirm": "Annuler le paiement de cette période ?",
+    "collectedThisMonth": "Encaissé ce mois",
+    "outOf": "sur",
+    "occupancy": "Lots occupés",
+    "overdueList": "Loyers en retard",
+    "nothingOverdue": "Aucun retard.",
+    "endingSoon": "Baux bientôt terminés",
+    "startDateHint": "Toutes les périodes depuis la date de début seront marquées à payer.",
+    "status": {
+      "paid": "Payé",
+      "partially_paid": "Partiel",
+      "overdue": "En retard",
+      "issued": "À payer",
+      "future": "À venir",
+      "void": "Annulé"
+    },
+    "methods": {
+      "cash": "Espèces",
+      "mobile_money": "Mobile money",
+      "bank_transfer": "Virement",
+      "check": "Chèque",
+      "other": "Autre"
+    },
+    "every": {
+      "m1": "Mensuel",
+      "m3": "Trimestriel",
+      "m6": "Semestriel",
+      "m12": "Annuel"
+    }
+  },
+  "access": {
+    "title": "Accès au site",
+    "hint": "Permet à ce propriétaire de se connecter et de gérer uniquement ses biens. Mot de passe : 8 caractères minimum.",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "give": "Donner l'accès",
+    "reset": "Réinitialiser le mot de passe",
+    "revoke": "Retirer l'accès",
+    "revokeConfirm": "Retirer l'accès de ce propriétaire ?",
+    "saved": "Accès enregistré."
   }
 }

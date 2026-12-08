@@ -1,9 +1,8 @@
 import pytest
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
-from billing.models import InvoiceStatus
-from billing.services.arrears_service import get_lease_balance, get_portfolio_arrears_summary
+from billing.services.arrears_service import get_lease_balance
 from billing.services.invoice_service import generate_invoice
 from billing.services.payment_service import post_payment
 from billing.services.allocation_service import allocate

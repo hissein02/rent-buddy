@@ -5,6 +5,7 @@
 	export let open = false;
 	export let title = '';
 	export let subtitle = '';
+	export let error = '';
 
 	const dispatch = createEventDispatcher();
 
@@ -54,6 +55,9 @@
 
 			<!-- Body -->
 			<div class="flex-1 overflow-y-auto px-6 py-5">
+				{#if error}
+					<p role="alert" class="mb-4 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+				{/if}
 				<slot />
 			</div>
 

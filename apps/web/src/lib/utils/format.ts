@@ -33,7 +33,8 @@ export function formatDate(dateStr: string | null | undefined): string {
 			day: '2-digit',
 			month: '2-digit',
 			year: 'numeric'
-		}).format(new Date(dateStr));
+			// A bare YYYY-MM-DD is read as UTC unless a time is given.
+		}).format(new Date(dateStr.length === 10 ? `${dateStr}T00:00:00` : dateStr));
 	} catch {
 		return dateStr;
 	}

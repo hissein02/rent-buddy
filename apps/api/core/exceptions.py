@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import ProtectedError, RestrictedError
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.views import exception_handler
+from rest_framework.views import exception_handler, set_rollback
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,8 @@ def _blocker_phrase(blockers):
 
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
+    # DRF only rolls back for its own exceptions; everything below must too.
+    set_rollback()
 
     if isinstance(exc, DjangoValidationError):
         data = {"detail": exc.messages if hasattr(exc, "messages") else str(exc)}

@@ -62,9 +62,9 @@
 		}
 	}
 
-	$: canEdit = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -101,6 +101,7 @@
 	}
 
 	function openDrawer(tenant: Tenant) {
+		error = '';
 		editTenant = tenant;
 		editForm = {
 			first_name: tenant.first_name,
@@ -232,6 +233,7 @@
 <!-- Edit / View drawer -->
 <Drawer
 	bind:open={showDrawer}
+	{error}
 	title={canEdit ? $t('tenants.editTenant') : $t('tenants.title')}
 	subtitle={editTenant?.display_name ?? ''}
 	on:close={() => (showDrawer = false)}
@@ -279,10 +281,12 @@
 			<label class="label" for="et-address">{$t('common.address')}</label>
 			<textarea id="et-address" class="input" rows="2" bind:value={editForm.address} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
 		</div>
+		{#if $currentUser?.role !== 'owner'}
 		<div>
 			<label class="label" for="et-notes">{$t('common.notes')}</label>
 			<textarea id="et-notes" class="input" rows="2" bind:value={editForm.notes} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
 		</div>
+		{/if}
 	</div>
 	<!-- Record actions live in the body, so the footer can never overflow -->
 	{#if canDelete && editTenant}

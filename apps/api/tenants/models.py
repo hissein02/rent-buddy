@@ -1,11 +1,8 @@
-import calendar
-from datetime import date, timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
-from dateutil.relativedelta import relativedelta
 
 
 class Tenant(models.Model):
@@ -18,6 +15,14 @@ class Tenant(models.Model):
     id_number = models.CharField(max_length=100, blank=True)
     address = models.TextField(blank=True)
     notes = models.TextField(blank=True)
+    # Lets an owner account see a tenant it added before any lease exists.
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="created_tenants",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

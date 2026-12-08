@@ -1,0 +1,207 @@
+"""An owner account manages its own records and nothing else."""
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from dateutil.relativedelta import relativedelta
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
+from core.models import User
+from notes.models import Note
+from portfolio.models import Owner, Property, Unit
+from tenants.models import Lease, LeaseStatus, Tenant
+
+pytestmark = pytest.mark.django_db
+API = "/api/v1"
+
+
+def client_for(user):
+    # A real token: force_authenticate would skip the owner check.
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+    return client
+
+
+def make_side(tag, account=None):
+    owner = Owner.objects.create(last_name=tag, account=account)
+    prop = Property.objects.create(name=f"{tag} house", owner=owner, address_line1="1", city="N")
+    unit = Unit.objects.create(building=prop, name="A")
+    tenant = Tenant.objects.create(last_name=f"{tag} tenant")
+    staff = User.objects.get_or_create(username="boss", defaults={"role": "admin"})[0]
+    lease = Lease.objects.create(
+        unit=unit, tenant=tenant, status=LeaseStatus.ACTIVE, created_by=staff,
+        start_date=date.today().replace(day=1) - relativedelta(months=1),
+        rent_unit_price=Decimal("1000"),
+    )
+    return {"owner": owner, "property": prop, "unit": unit, "tenant": tenant, "lease": lease}
+
+
+@pytest.fixture
+def world():
+    relative = User.objects.create_user(username="cousin", password="x", role="owner")
+    mine = make_side("Mine")
+    theirs = make_side("Cousin", account=relative)
+    admin = User.objects.get(username="boss")
+    return {
+        "mine": mine, "theirs": theirs, "admin": client_for(admin),
+        "relative": client_for(relative), "relative_user": relative,
+    }
+
+
+def ids(response):
+    return {row["id"] for row in response.data["results"]}
+
+
+@pytest.mark.parametrize("path,key", [
+    ("owners", "owner"), ("properties", "property"), ("units", "unit"),
+    ("tenants", "tenant"), ("leases", "lease"),
+])
+def test_lists_and_details_are_limited_to_own_records(world, path, key):
+    client = world["relative"]
+    assert ids(client.get(f"{API}/{path}/")) == {world["theirs"][key].pk}
+    assert client.get(f"{API}/{path}/{world['mine'][key].pk}/").status_code == 404
+    assert client.delete(f"{API}/{path}/{world['mine'][key].pk}/").status_code in (403, 404)
+
+
+def test_cannot_attach_records_to_someone_else(world):
+    client, mine, theirs = world["relative"], world["mine"], world["theirs"]
+    assert client.patch(f"{API}/properties/{theirs['property'].pk}/", {"owner": mine["owner"].pk}).status_code == 400
+    assert client.post(f"{API}/units/", {"building": mine["property"].pk, "name": "Z"}).status_code == 400
+    assert client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"unit": mine["unit"].pk}).status_code == 400
+    assert client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"tenant": mine["tenant"].pk}).status_code == 400
+    assert client.post(f"{API}/notes/", {"property": mine["property"].pk, "body": "x"}).status_code == 400
+    assert client.post(f"{API}/owners/", {"last_name": "New"}).status_code == 403
+
+
+def test_can_manage_own_records(world):
+    client, theirs = world["relative"], world["theirs"]
+    created = client.post(f"{API}/tenants/", {"last_name": "Newcomer", "email": "n@example.com"})
+    assert created.status_code == 201, created.data
+    assert created.data["id"] in ids(client.get(f"{API}/tenants/"))
+    assert client.post(f"{API}/units/", {"building": theirs["property"].pk, "name": "B"}).status_code == 201
+    ended = client.post(
+        f"{API}/leases/{theirs['lease'].pk}/terminate/",
+        {"reason": "moved", "termination_date": str(date.today())},
+    )
+    assert ended.status_code == 200
+
+
+def test_shared_tenant_is_read_only_for_the_relative(world):
+    shared = world["theirs"]["tenant"]
+    Lease.objects.filter(pk=world["mine"]["lease"].pk).update(tenant=shared)
+    response = world["relative"].patch(f"{API}/tenants/{shared.pk}/", {"phone": "1"})
+    assert response.status_code == 403
+
+
+def test_every_other_endpoint_refuses_owner_accounts(world):
+    for path in [
+        "invoices/", "payments/", "allocations/", "deposits/", "audit-logs/", "users/",
+        "notifications/", "settings/company/", "settings/email/", "settings/tasks/",
+        "settings/signatories/", "reports/arrears/", "reports/export/invoices/",
+        "reports/export/payments/",
+    ]:
+        assert world["relative"].get(f"{API}/{path}").status_code == 403, path
+    access = world["relative"].post(
+        f"{API}/owners/{world['theirs']['owner'].pk}/access/",
+        {"username": "friend", "password": "longpassword"},
+    )
+    assert access.status_code == 403
+
+
+def test_schedule_and_dashboard_only_show_own_properties(world):
+    schedule = world["relative"].get(f"{API}/reports/payment-schedule/")
+    assert [p["id"] for p in schedule.data["properties"]] == [world["theirs"]["property"].pk]
+    dash = world["relative"].get(f"{API}/reports/dashboard/")
+    assert {row["property"] for row in dash.data["overdue"]} == {"Cousin house"}
+    assert dash.data["total_units"] == 1
+
+
+def test_mark_paid_then_undo(world):
+    lease = world["theirs"]["lease"]
+    body = {"lease_id": lease.pk, "period_start": str(lease.start_date)}
+    paid = world["relative"].post(f"{API}/reports/payment-schedule/mark-paid/", body)
+    assert paid.status_code == 200, paid.data
+    invoice = Invoice.objects.get(pk=paid.data["invoice_id"])
+    assert invoice.status == InvoiceStatus.PAID
+    again = world["relative"].post(f"{API}/reports/payment-schedule/mark-paid/", body)
+    assert again.status_code == 400
+
+    undone = world["relative"].post(
+        f"{API}/reports/payment-schedule/undo/", {"invoice_id": invoice.pk}
+    )
+    assert undone.status_code == 200, undone.data
+    invoice.refresh_from_db()
+    assert (invoice.status, invoice.paid_amount) == (InvoiceStatus.ISSUED, 0)
+    assert Payment.objects.get().status == PaymentStatus.VOID
+
+
+def test_partial_payment_and_invalid_period(world):
+    lease = world["theirs"]["lease"]
+    url = f"{API}/reports/payment-schedule/mark-paid/"
+    body = {"lease_id": lease.pk, "period_start": str(lease.start_date), "amount": "400"}
+    paid = world["admin"].post(url, body)
+    assert Invoice.objects.get(pk=paid.data["invoice_id"]).status == InvoiceStatus.PARTIALLY_PAID
+    wrong = {"lease_id": lease.pk, "period_start": str(lease.start_date + relativedelta(days=3))}
+    assert world["admin"].post(url, wrong).status_code == 400
+
+
+def test_paying_in_advance_leaves_no_gap(world):
+    lease = world["theirs"]["lease"]
+    ahead = lease.start_date + relativedelta(months=4)
+    response = world["admin"].post(
+        f"{API}/reports/payment-schedule/mark-paid/",
+        {"lease_id": lease.pk, "period_start": str(ahead)},
+    )
+    assert response.status_code == 200, response.data
+    starts = sorted(Invoice.objects.filter(lease=lease).values_list("period_start", flat=True))
+    assert starts == [lease.start_date + relativedelta(months=n) for n in range(5)]
+
+
+def test_cannot_mark_someone_elses_rent(world):
+    lease = world["mine"]["lease"]
+    response = world["relative"].post(
+        f"{API}/reports/payment-schedule/mark-paid/",
+        {"lease_id": lease.pk, "period_start": str(lease.start_date)},
+    )
+    assert response.status_code == 404
+    assert not Payment.objects.exists()
+
+
+def test_notes_are_private_unless_shared(world):
+    admin, relative, theirs = world["admin"], world["relative"], world["theirs"]
+    private = admin.post(f"{API}/notes/", {"property": theirs["property"].pk, "body": "secret"})
+    shared = admin.post(
+        f"{API}/notes/",
+        {"lease": theirs["lease"].pk, "body": "roof", "shared_with_owner": True},
+    )
+    own = relative.post(f"{API}/notes/", {"property": theirs["property"].pk, "body": "leak"})
+    assert (private.status_code, shared.status_code, own.status_code) == (201, 201, 201)
+
+    assert ids(relative.get(f"{API}/notes/")) == {shared.data["id"], own.data["id"]}
+    assert ids(admin.get(f"{API}/notes/")) == {private.data["id"], shared.data["id"], own.data["id"]}
+    assert relative.delete(f"{API}/notes/{shared.data['id']}/").status_code == 403
+    assert relative.get(f"{API}/notes/{private.data['id']}/").status_code == 404
+    assert relative.delete(f"{API}/notes/{own.data['id']}/").status_code == 204
+    assert Note.objects.count() == 2
+
+
+def test_note_needs_exactly_one_target(world):
+    theirs = world["theirs"]
+    both = {"property": theirs["property"].pk, "lease": theirs["lease"].pk, "body": "x"}
+    assert world["admin"].post(f"{API}/notes/", both).status_code == 400
+    assert world["admin"].post(f"{API}/notes/", {"body": "x"}).status_code == 400
+
+
+def test_admin_grants_and_revokes_access(world):
+    owner = world["mine"]["owner"]
+    url = f"{API}/owners/{owner.pk}/access/"
+    granted = world["admin"].post(url, {"username": "aunt", "password": "longpassword"})
+    assert granted.data["account_username"] == "aunt"
+    assert world["admin"].post(url, {"username": "boss", "password": "longpassword"}).status_code == 400
+
+    token = client_for(User.objects.get(username="aunt"))
+    assert token.get(f"{API}/properties/").status_code == 200
+    assert world["admin"].delete(url).status_code == 204
+    assert token.get(f"{API}/properties/").status_code == 401

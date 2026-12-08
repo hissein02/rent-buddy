@@ -1,7 +1,6 @@
 from rest_framework import serializers
 
 from .models import DepositTransaction
-from .services import get_deposit_balance
 
 
 class DepositTransactionSerializer(serializers.ModelSerializer):

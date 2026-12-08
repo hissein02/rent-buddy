@@ -101,10 +101,11 @@ async function apiFetch<T = unknown>(
 		} catch {
 			errorData = { detail: res.statusText };
 		}
+		const fields = (typeof errorData === 'object' && errorData) || {};
 		const err = new Error(
-			typeof errorData === 'object' && errorData !== null && 'detail' in errorData
-				? String((errorData as { detail: unknown }).detail)
-				: `HTTP ${res.status}`
+			'detail' in fields
+				? String((fields as { detail: unknown }).detail)
+				: Object.values(fields).flat().join(' ') || `HTTP ${res.status}`
 		);
 		(err as { data?: unknown }).data = errorData;
 		throw err;
@@ -125,7 +126,7 @@ export const api = {
 		apiFetch<{ access: string; refresh: string }>('/auth/login/', {
 			method: 'POST',
 			body: JSON.stringify({ username, password })
-		}).then((data) => {
+		}, false).then((data) => {
 			setTokens(data.access, data.refresh, rememberMe);
 			return data;
 		}),
@@ -139,29 +140,6 @@ export const api = {
 	},
 
 	me: () => apiFetch<import('./types').User>('/auth/me/'),
-
-	// Users (admin)
-	users: {
-		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').User>>(`/users/?${params}`),
-		get: (id: number) => apiFetch<import('./types').User>(`/users/${id}/`),
-		create: (data: import('./types').UserCreatePayload) =>
-			apiFetch<import('./types').User>('/users/', {
-				method: 'POST',
-				body: JSON.stringify(data)
-			}),
-		update: (id: number, data: import('./types').UserUpdatePayload) =>
-			apiFetch<import('./types').User>(`/users/${id}/`, {
-				method: 'PATCH',
-				body: JSON.stringify(data)
-			}),
-		delete: (id: number) => apiFetch(`/users/${id}/`, { method: 'DELETE' }),
-		setPassword: (id: number, newPassword: string) =>
-			apiFetch<{ detail: string }>(`/users/${id}/set-password/`, {
-				method: 'POST',
-				body: JSON.stringify({ new_password: newPassword })
-			})
-	},
 
 	// Owners
 	owners: {
@@ -178,7 +156,13 @@ export const api = {
 				method: 'PATCH',
 				body: JSON.stringify(data)
 			}),
-		delete: (id: number) => apiFetch(`/owners/${id}/`, { method: 'DELETE' })
+		delete: (id: number) => apiFetch(`/owners/${id}/`, { method: 'DELETE' }),
+		grantAccess: (id: number, data: { username: string; password: string }) =>
+			apiFetch<import('./types').Owner>(`/owners/${id}/access/`, {
+				method: 'POST',
+				body: JSON.stringify(data)
+			}),
+		revokeAccess: (id: number) => apiFetch(`/owners/${id}/access/`, { method: 'DELETE' })
 	},
 
 	// Properties
@@ -271,218 +255,39 @@ export const api = {
 			})
 	},
 
-	// Invoices
-	invoices: {
-		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').Invoice>>(`/invoices/?${params}`),
-		get: (id: number) => apiFetch<import('./types').InvoiceDetail>(`/invoices/${id}/`),
-		preview: (id: number) =>
-			apiFetch<{ html: string; invoice_number: string }>(`/invoices/${id}/preview/`),
-		emailPreview: (id: number) =>
-			apiFetch<{ subject: string; body: string; default_recipient: string }>(
-				`/invoices/${id}/email-preview/`
-			),
-		send: (id: number, data: { recipients: string[]; subject?: string; body?: string }) =>
-			apiFetch<{ sent: string[]; failed: string[] }>(`/invoices/${id}/send/`, {
-				method: 'POST',
-				body: JSON.stringify(data)
-			}),
-		setDates: (id: number, data: { invoice_date?: string; due_date?: string; reason?: string }) =>
-			apiFetch<import('./types').Invoice & { warnings: string[] }>(`/invoices/${id}/dates/`, {
-				method: 'PATCH',
-				body: JSON.stringify(data)
-			}),
-		void: (id: number, reason: string) =>
-			apiFetch<import('./types').Invoice>(`/invoices/${id}/void/`, {
-				method: 'POST',
-				body: JSON.stringify({ reason })
-			}),
-		generate: (data: import('./types').InvoiceGeneratePayload) =>
-			apiFetch<import('./types').InvoiceDetail>('/invoices/generate/', {
-				method: 'POST',
-				body: JSON.stringify(data)
-			}),
-		/** Returns the absolute URL for the server-rendered PDF (WeasyPrint). */
-		pdfUrl: (id: number) => `${API_BASE}/api/v1/invoices/${id}/pdf/`
-	},
-
-	// Payments
-	payments: {
-		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').Payment>>(`/payments/?${params}`),
-		get: (id: number) => apiFetch<import('./types').Payment>(`/payments/${id}/`),
-		create: (data: unknown) =>
-			apiFetch<import('./types').Payment>('/payments/', {
-				method: 'POST',
-				body: JSON.stringify(data)
-			}),
-		allocate: (data: unknown) =>
-			apiFetch('/payments/allocate/', { method: 'POST', body: JSON.stringify(data) }),
-		void: (id: number, reason: string) =>
-			apiFetch<import('./types').Payment>(`/payments/${id}/void/`, {
-				method: 'POST',
-				body: JSON.stringify({ reason })
-			})
-	},
-
-	// Deposits
-	deposits: {
-		list: (params = '') => apiFetch(`/deposits/?${params}`),
-		balance: (leaseId: number) => apiFetch(`/deposits/balance/?lease_id=${leaseId}`),
-		receive: (data: unknown) =>
-			apiFetch('/deposits/receive/', { method: 'POST', body: JSON.stringify(data) }),
-		refund: (data: unknown) =>
-			apiFetch('/deposits/refund/', { method: 'POST', body: JSON.stringify(data) })
-	},
-
-	// Reports
+	// Payment schedule and dashboard
 	reports: {
 		dashboard: () => apiFetch<import('./types').DashboardKPI>('/reports/dashboard/'),
-		arrears: () =>
-			apiFetch<{
-				items: import('./types').ArrearsItem[];
-				total_overdue_amount: string;
-				overdue_invoice_count: number;
-			}>('/reports/arrears/'),
 		schedule: (params = '') =>
-			apiFetch<import('./types').PaymentSchedule>(`/reports/payment-schedule/?${params}`),
-		exportInvoices: (fmt: 'csv' | 'xlsx' = 'csv') =>
-			`${API_BASE}/api/v1/reports/export/invoices/?fmt=${fmt}`,
-		exportPayments: (fmt: 'csv' | 'xlsx' = 'csv') =>
-			`${API_BASE}/api/v1/reports/export/payments/?fmt=${fmt}`
+			apiFetch<import('./types').PaymentSchedule>(`/reports/payment-schedule/?${params}`)
 	},
 
-	// Audit
-	auditLogs: {
-		list: (params = '') => apiFetch(`/audit-logs/?${params}`)
-	},
-
-	// Settings (admin)
-	settings: {
-		getTasks: () => apiFetch<import('./types').TaskConfig[]>('/settings/tasks/'),
-		updateTask: (taskKey: string, data: Partial<Pick<import('./types').TaskConfig, 'is_enabled' | 'hour' | 'minute'>>) =>
-			apiFetch<import('./types').TaskConfig>(`/settings/tasks/${taskKey}/`, {
-				method: 'PATCH',
-				body: JSON.stringify(data)
-			}),
-		getEmail: () => apiFetch<import('./types').EmailSettingsData>('/settings/email/'),
-		updateEmail: (data: Partial<import('./types').EmailSettingsData>) =>
-			apiFetch<import('./types').EmailSettingsData>('/settings/email/', {
-				method: 'PUT',
-				body: JSON.stringify(data)
-			}),
-		getTemplate: (type: string) =>
-			apiFetch<import('./types').NotificationTemplateData>(`/settings/email-templates/${type}/`),
-		updateTemplate: (type: string, data: { subject_template?: string; body_template?: string }) =>
-			apiFetch<import('./types').NotificationTemplateData>(`/settings/email-templates/${type}/`, {
-				method: 'PUT',
-				body: JSON.stringify(data)
-			}),
-		sendTestEmail: (type: string, recipientEmail: string) =>
-			apiFetch<{ detail: string }>(`/settings/email-templates/${type}/send-test/`, {
+	rent: {
+		markPaid: (data: unknown) =>
+			apiFetch('/reports/payment-schedule/mark-paid/', {
 				method: 'POST',
-				body: JSON.stringify({ recipient_email: recipientEmail })
-			}),
-		getCompany: () => apiFetch<import('./types').CompanyInfoData>('/settings/company/'),
-		updateCompany: (data: Partial<import('./types').CompanyInfoData> & { pdf_signatory_id?: number | null }) =>
-			apiFetch<import('./types').CompanyInfoData>('/settings/company/', {
-				method: 'PUT',
 				body: JSON.stringify(data)
 			}),
-		uploadLogo: (file: File) => {
-			const formData = new FormData();
-			formData.append('logo', file);
-			return apiFetch<import('./types').CompanyInfoData>('/settings/company/logo/', {
+		undo: (invoiceId: number) =>
+			apiFetch('/reports/payment-schedule/undo/', {
 				method: 'POST',
-				body: formData
-			});
-		},
-		deleteLogo: () =>
-			apiFetch<import('./types').CompanyInfoData>('/settings/company/logo/', {
-				method: 'DELETE'
-			}),
-		getInvoiceEmailPreview: () =>
-			apiFetch<{ html: string }>('/settings/invoice-email/preview/'),
-		sendTestInvoiceEmail: (recipientEmail: string) =>
-			apiFetch<{ detail: string }>('/settings/invoice-email/send-test/', {
-				method: 'POST',
-				body: JSON.stringify({
-					recipient_email: recipientEmail
-				})
+				body: JSON.stringify({ invoice_id: invoiceId })
 			})
 	},
 
-	notifications: {
-		list: (params?: string) =>
-			apiFetch<import('./types').PaginatedResponse<import('./types').NotificationData>>(
-				`/notifications/${params ? `?${params}` : ''}`
-			)
-	},
-
-	// Signatories
-	signatories: {
-		list: () => apiFetch<import('./types').Signatory[]>('/settings/signatories/'),
-		create: (data: { label: string; name?: string; order?: number }) =>
-			apiFetch<import('./types').Signatory>('/settings/signatories/', {
-				method: 'POST',
-				body: JSON.stringify(data)
-			}),
-		update: (id: number, data: { label?: string; name?: string; order?: number }) =>
-			apiFetch<import('./types').Signatory>(`/settings/signatories/${id}/`, {
+	notes: {
+		list: (params = '') =>
+			apiFetch<PaginatedResponse<import('./types').Note>>(`/notes/?${params}`),
+		create: (data: unknown) =>
+			apiFetch<import('./types').Note>('/notes/', { method: 'POST', body: JSON.stringify(data) }),
+		update: (id: number, data: unknown) =>
+			apiFetch<import('./types').Note>(`/notes/${id}/`, {
 				method: 'PATCH',
 				body: JSON.stringify(data)
 			}),
-		remove: (id: number) => apiFetch(`/settings/signatories/${id}/`, { method: 'DELETE' }),
-		uploadSignature: (id: number, file: File) => {
-			const formData = new FormData();
-			formData.append('signature', file);
-			return apiFetch<import('./types').Signatory>(`/settings/signatories/${id}/signature/`, {
-				method: 'POST',
-				body: formData
-			});
-		},
-		deleteSignature: (id: number) =>
-			apiFetch<import('./types').Signatory>(`/settings/signatories/${id}/signature/`, {
-				method: 'DELETE'
-			})
+		delete: (id: number) => apiFetch(`/notes/${id}/`, { method: 'DELETE' })
 	}
 };
-
-/**
- * Download a protected file.
- *
- * A plain `<a href>` sends no Authorization header — the JWT lives in storage,
- * not in a cookie — so linking straight to an API endpoint returns 401. Fetch
- * it with the token, then hand the browser a blob.
- */
-export async function downloadWithAuth(url: string, fallbackName: string): Promise<void> {
-	const token = getAccessToken();
-	const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-	if (!res.ok) {
-		let detail = `HTTP ${res.status}`;
-		try {
-			detail = (await res.json()).detail ?? detail;
-		} catch {
-			/* non-JSON error body */
-		}
-		throw new Error(detail);
-	}
-
-	// Prefer the filename the server chose.
-	let name = fallbackName;
-	const disposition = res.headers.get('Content-Disposition') ?? '';
-	const match = disposition.match(/filename="?([^";]+)"?/);
-	if (match) name = match[1];
-
-	const objectUrl = URL.createObjectURL(await res.blob());
-	const a = document.createElement('a');
-	a.href = objectUrl;
-	a.download = name;
-	document.body.appendChild(a);
-	a.click();
-	a.remove();
-	URL.revokeObjectURL(objectUrl);
-}
 
 export function mediaUrl(path: string | null): string | null {
 	if (!path) return null;

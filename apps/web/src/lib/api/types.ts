@@ -4,7 +4,7 @@ export interface User {
 	email: string;
 	first_name: string;
 	last_name: string;
-	role: 'admin' | 'manager' | 'accountant' | 'agent' | 'read_only';
+	role: 'admin' | 'manager' | 'accountant' | 'agent' | 'read_only' | 'owner';
 	is_active: boolean;
 	date_joined: string;
 }
@@ -17,6 +17,7 @@ export interface PaginatedResponse<T> {
 }
 
 export interface Owner {
+	account_username?: string | null;
 	id: number;
 	first_name: string;
 	last_name: string;
@@ -174,32 +175,35 @@ export interface TopProperty {
 	occupied_units: number;
 }
 
+export interface CurrencyAmount {
+	currency: string;
+	amount: string;
+}
+
 export interface DashboardKPI {
-	active_leases: number;
-	expiring_30d: number;
-	overdue_invoice_count: number;
-	total_overdue_amount: string;
-	monthly_collected: string;  // actual paid amount this month
-	monthly_invoiced: string;   // total invoiced this month
-	monthly_expected: string;   // theoretical from active leases
-	collection_rate: number;
+	collected_this_month: CurrencyAmount[];
+	expected_this_month: CurrencyAmount[];
+	overdue_total: CurrencyAmount[];
 	total_units: number;
 	occupied_units: number;
-	occupancy_rate: number;
-	tenant_count: number;
-	property_count: number;
-	revenue_trend: RevenueTrendPoint[];
-	year_trend: YearTrendPoint[];
-	month_tenants: MonthTenant[];
-	payment_methods: PaymentMethodBreakdown[];
-	invoice_statuses: {
-		draft: number;
-		issued: number;
-		partially_paid: number;
-		paid: number;
-		overdue: number;
-	};
-	top_properties: TopProperty[];
+	overdue: {
+		invoice_id: number;
+		tenant: string;
+		unit: string;
+		property: string;
+		due_date: string;
+		balance: string;
+		amount: string;
+		paid: string;
+		currency: string;
+	}[];
+	ending_soon: {
+		lease_id: number;
+		tenant: string;
+		unit: string;
+		property: string;
+		end_date: string;
+	}[];
 }
 
 export interface ArrearsItem {
@@ -416,4 +420,19 @@ export interface CompanyInfoData {
 	pdf_bank_display: 'none' | 'all' | 'selected';
 	pdf_selected_bank_indices: number[];
 	pdf_signatory: Signatory | null;
+}
+
+export type NoteCategory = 'general' | 'maintenance' | 'contract';
+
+export interface Note {
+	id: number;
+	property: number | null;
+	lease: number | null;
+	date: string;
+	category: NoteCategory;
+	body: string;
+	shared_with_owner: boolean;
+	author: string;
+	can_edit: boolean;
+	created_at: string;
 }

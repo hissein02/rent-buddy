@@ -854,5 +854,72 @@
     "deposit_transaction_other": "deposit transactions",
     "invoice_line_one": "invoice line",
     "invoice_line_other": "invoice lines"
+  },
+  "notes": {
+    "title": "Notes",
+    "add": "Add note",
+    "edit": "Edit",
+    "date": "Date",
+    "category": "Category",
+    "placeholder": "What happened, or what should you remember?",
+    "share": "Share with owner",
+    "shared": "shared",
+    "empty": "No notes yet.",
+    "categories": {
+      "general": "General",
+      "maintenance": "Maintenance",
+      "contract": "Contract"
+    }
+  },
+  "rent": {
+    "scheduleHint": "Click a month to record or undo a payment",
+    "periodStart": "Period starts",
+    "rent": "Rent",
+    "received": "Received",
+    "amount": "Amount",
+    "date": "Paid on",
+    "method": "Method",
+    "markPaid": "Mark as paid",
+    "undo": "Undo payment",
+    "undoConfirm": "Undo the payment for this period?",
+    "collectedThisMonth": "Collected this month",
+    "outOf": "out of",
+    "occupancy": "Units occupied",
+    "overdueList": "Overdue rent",
+    "nothingOverdue": "Nothing overdue.",
+    "endingSoon": "Leases ending soon",
+    "startDateHint": "Every period since the start date will be listed as due.",
+    "status": {
+      "paid": "Paid",
+      "partially_paid": "Partly paid",
+      "overdue": "Overdue",
+      "issued": "Due",
+      "future": "Upcoming",
+      "void": "Cancelled"
+    },
+    "methods": {
+      "cash": "Cash",
+      "mobile_money": "Mobile money",
+      "bank_transfer": "Bank transfer",
+      "check": "Check",
+      "other": "Other"
+    },
+    "every": {
+      "m1": "Monthly",
+      "m3": "Every 3 months",
+      "m6": "Every 6 months",
+      "m12": "Yearly"
+    }
+  },
+  "access": {
+    "title": "Website access",
+    "hint": "Lets this owner sign in and manage only their own properties. Password: 8 characters or more.",
+    "username": "Username",
+    "password": "Password",
+    "give": "Give access",
+    "reset": "Reset password",
+    "revoke": "Remove access",
+    "revokeConfirm": "Remove this owner's access?",
+    "saved": "Access saved."
   }
 }

@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from tenants.models import Lease, LeaseStatus, BillingCycleAnchor, LateFeeType
+from tenants.services import following_period_start
 from billing.models import Invoice, InvoiceLine, InvoiceStatus, InvoiceLineType
 
 logger = logging.getLogger(__name__)
@@ -92,6 +93,12 @@ def _get_audit_log():
     return AuditLog, AuditAction
 
 
+def _lock_lease(lease: Lease) -> None:
+    """Serialise generation per lease, until the surrounding transaction ends."""
+    Lease.objects.select_for_update().get(pk=lease.pk)
+
+
+@transaction.atomic
 def generate_invoice(lease: Lease, period_start: date, actor, invoice_date: date | None = None, invoice_number: str | None = None) -> Optional[Invoice]:
     """
     Idempotently generate a rent invoice for the given period_start.
@@ -101,8 +108,13 @@ def generate_invoice(lease: Lease, period_start: date, actor, invoice_date: date
     if lease.status != LeaseStatus.ACTIVE:
         return None
 
+    _lock_lease(lease)
     existing = (
-        Invoice.objects.filter(lease=lease, period_start=period_start)
+        Invoice.objects.filter(
+            lease=lease,
+            period_start__year=period_start.year,
+            period_start__month=period_start.month,
+        )
         .exclude(status=InvoiceStatus.VOID)
         .filter(lines__line_type=InvoiceLineType.RENT)
         .first()
@@ -110,9 +122,7 @@ def generate_invoice(lease: Lease, period_start: date, actor, invoice_date: date
     if existing:
         return existing
 
-    full_period_end = (
-        period_start + relativedelta(months=lease.billing_interval_months) - timedelta(days=1)
-    )
+    full_period_end = following_period_start(lease, period_start) - timedelta(days=1)
     period_end = full_period_end
     # A lease ending mid-period is billed only for the days it actually covers.
     if lease.end_date and period_end > lease.end_date:
@@ -185,6 +195,7 @@ def generate_invoice(lease: Lease, period_start: date, actor, invoice_date: date
     return invoice
 
 
+@transaction.atomic
 def generate_stub_invoice(lease: Lease, actor) -> Optional[Invoice]:
     """Generate a prorated first-month invoice when anchor=month_start and start_date != 1st."""
     if lease.billing_cycle_anchor != BillingCycleAnchor.MONTH_START:
@@ -194,6 +205,7 @@ def generate_stub_invoice(lease: Lease, actor) -> Optional[Invoice]:
     if lease.start_date.day == 1:
         return None
 
+    _lock_lease(lease)
     stub_start = lease.start_date
     first_of_next = lease.start_date.replace(day=1) + relativedelta(months=1)
     stub_end = first_of_next - timedelta(days=1)
@@ -436,7 +448,7 @@ def generate_invoice_with_extras(
 MAX_CATCH_UP_PERIODS = 60
 
 
-def generate_due_invoices_for_all_active_leases(actor) -> list:
+def generate_due_invoices_for_all_active_leases(actor, leases=None) -> list:
     """Called daily by Celery beat. Generates every invoice that is due.
 
     Keeps going per lease until nothing further is due, so a lease that is
@@ -448,7 +460,8 @@ def generate_due_invoices_for_all_active_leases(actor) -> list:
     today = date.today()
     generated = []
 
-    active_leases = Lease.objects.filter(status=LeaseStatus.ACTIVE).select_related("unit", "tenant")
+    leases = Lease.objects.all() if leases is None else leases
+    active_leases = leases.filter(status=LeaseStatus.ACTIVE).select_related("unit", "tenant")
 
     for lease in active_leases:
         try:

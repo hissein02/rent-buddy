@@ -61,9 +61,9 @@
 		}
 	}
 
-	$: canEdit = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -112,6 +112,7 @@
 	}
 
 	function openDrawer(unit: Unit) {
+		error = '';
 		editUnit = unit;
 		editForm = {
 			building: unit.building,
@@ -272,6 +273,7 @@
 <!-- Edit / View drawer -->
 <Drawer
 	bind:open={showDrawer}
+	{error}
 	title={canEdit ? $t('units.editUnit') : $t('units.title')}
 	subtitle={editUnit ? `${editUnit.name} · ${editUnit.property_name}` : ''}
 	on:close={() => (showDrawer = false)}

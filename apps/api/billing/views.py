@@ -1,7 +1,6 @@
 import logging
 
 from django.http import HttpResponse
-from django.template.loader import render_to_string
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated

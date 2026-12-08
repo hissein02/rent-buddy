@@ -1,11 +1,10 @@
 from datetime import date
 from decimal import Decimal
-from typing import Optional
 
 from django.db import transaction
 from django.utils import timezone
 
-from billing.models import Payment, PaymentStatus, PaymentMethod
+from billing.models import Payment, PaymentStatus
 from tenants.models import Currency
 
 
