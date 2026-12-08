@@ -61,5 +61,18 @@ No invoice document is produced. A lease closes by itself after its end date.
 
 ```bash
 docker compose exec api pytest
+docker compose exec api ruff check .
+docker compose exec api ruff format --check .
 docker compose exec web npm run check
+docker compose exec web npm run lint
 ```
+
+Optional: `pre-commit install` runs the formatters on each commit.
+
+## Before putting it online
+
+The compose file is for development only. A production setup needs, at least:
+HTTPS, `DJANGO_SETTINGS_MODULE=config.settings.production` with its own
+`SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, both
+images built with `--target prod` (the web one also with `--build-arg VITE_API_URL=…`),
+something to serve static and uploaded files, and database backups. Do not load the demo data.

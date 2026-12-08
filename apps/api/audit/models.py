@@ -23,8 +23,6 @@ class AuditLog(models.Model):
     object_repr = models.CharField(max_length=500, blank=True)
     snapshot_json = models.JSONField(null=True, blank=True)
     reason = models.TextField(blank=True)
-    ip_address = models.GenericIPAddressField(null=True, blank=True)
-    user_agent = models.CharField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

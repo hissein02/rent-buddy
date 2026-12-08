@@ -10,7 +10,7 @@ class AuditLogAdmin(admin.ModelAdmin):
     search_fields = ("object_type", "object_id", "object_repr", "actor__username")
     readonly_fields = (
         "actor", "action", "object_type", "object_id", "object_repr",
-        "snapshot_json", "reason", "ip_address", "user_agent", "created_at",
+        "snapshot_json", "reason", "created_at",
     )
     ordering = ("-created_at",)
 

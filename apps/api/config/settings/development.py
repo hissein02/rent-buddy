@@ -4,10 +4,15 @@ DEBUG = True
 
 ALLOWED_HOSTS = ["*"]
 
-INTERNAL_IPS = ["127.0.0.1"]
-
-# Disable password validation in dev for convenience
+# Any password will do while developing
 AUTH_PASSWORD_VALIDATORS = []
 
-# More verbose logging in dev
-LOGGING["root"]["level"] = "DEBUG"  # noqa: F405
+# Interactive API documentation at /api/docs/
+INSTALLED_APPS += ["drf_spectacular"]  # noqa: F405
+REST_FRAMEWORK["DEFAULT_SCHEMA_CLASS"] = "drf_spectacular.openapi.AutoSchema"  # noqa: F405
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Rent Buddy API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+}
