@@ -115,10 +115,7 @@ class TestExportPermissions:
         """The original bug: a plain <a href> sends no token and gets this."""
         assert api_client.get("/api/v1/reports/export/invoices/").status_code == 401
 
-    @pytest.mark.parametrize("client_name", ["agent_client", "readonly_client"])
+    @pytest.mark.parametrize("client_name", ["owner_client"])
     def test_non_finance_roles_are_rejected(self, request, client_name, data):
         client = request.getfixturevalue(client_name)
         assert client.get("/api/v1/reports/export/invoices/").status_code == 403
-
-    def test_accountant_can_export(self, accountant_client, data):
-        assert accountant_client.get("/api/v1/reports/export/invoices/?fmt=xlsx").status_code == 200

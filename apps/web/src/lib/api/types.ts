@@ -1,10 +1,11 @@
 export interface User {
+	owner_ids?: number[];
 	id: number;
 	username: string;
 	email: string;
 	first_name: string;
 	last_name: string;
-	role: 'admin' | 'manager' | 'accountant' | 'agent' | 'read_only' | 'owner';
+	role: 'admin' | 'owner';
 	is_active: boolean;
 	date_joined: string;
 }
@@ -338,6 +339,7 @@ export interface NotificationTemplateData {
 
 // ── User Management ──
 export interface UserCreatePayload {
+	owner_ids?: number[];
 	username: string;
 	email: string;
 	first_name: string;
@@ -347,6 +349,7 @@ export interface UserCreatePayload {
 }
 
 export interface UserUpdatePayload {
+	owner_ids?: number[];
 	username?: string;
 	email?: string;
 	first_name?: string;

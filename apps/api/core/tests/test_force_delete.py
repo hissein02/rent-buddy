@@ -59,7 +59,7 @@ class TestDeletionPreview:
         assert Invoice.objects.filter(lease=loaded_lease).count() == 1
 
     @pytest.mark.parametrize(
-        "client_name", ["manager_client", "accountant_client", "agent_client", "readonly_client"]
+        "client_name", ["owner_client"]
     )
     def test_preview_is_admin_only(self, request, client_name, loaded_lease):
         client = request.getfixturevalue(client_name)
@@ -93,7 +93,7 @@ class TestForceDelete:
         assert Lease.objects.filter(pk=loaded_lease.pk).exists()
 
     @pytest.mark.parametrize(
-        "client_name", ["manager_client", "accountant_client", "agent_client", "readonly_client"]
+        "client_name", ["owner_client"]
     )
     def test_force_delete_is_admin_only(self, request, client_name, loaded_lease):
         client = request.getfixturevalue(client_name)

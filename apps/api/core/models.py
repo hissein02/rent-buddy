@@ -1,37 +1,34 @@
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 
 
 class Role(models.TextChoices):
     ADMIN = "admin", "Admin"
-    MANAGER = "manager", "Manager"
-    ACCOUNTANT = "accountant", "Accountant"
-    AGENT = "agent", "Agent"
-    READ_ONLY = "read_only", "Read Only"
+    # Manages only the properties of the owner records linked to the account.
     OWNER = "owner", "Property Owner"
 
 
+class AppUserManager(UserManager):
+    def create_superuser(self, username, email=None, password=None, **extra):
+        # Otherwise `createsuperuser` yields a read-only account in the app.
+        extra.setdefault("role", Role.ADMIN)
+        return super().create_superuser(username, email, password, **extra)
+
+
 class User(AbstractUser):
+    objects = AppUserManager()
+
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
-        default=Role.READ_ONLY,
+        default=Role.OWNER,
     )
+    # Set when an account with history is deleted: the row stays so records
+    # still show who made them, but it can never be used or edited again.
+    deleted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "core_user"
-
-    @property
-    def is_admin_role(self):
-        return self.role == Role.ADMIN
-
-    @property
-    def can_write(self):
-        return self.role in (Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT, Role.AGENT, Role.OWNER)
-
-    @property
-    def can_manage_finance(self):
-        return self.role in (Role.ADMIN, Role.MANAGER, Role.ACCOUNTANT)
 
     def __str__(self):
         full = self.get_full_name()

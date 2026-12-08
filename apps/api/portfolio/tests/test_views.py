@@ -16,16 +16,16 @@ class TestOwnerViewSet:
         assert resp.status_code == 200
         assert resp.data["count"] == 3
 
-    def test_create_owner(self, manager_client):
-        resp = manager_client.post(
+    def test_create_owner(self, admin_client):
+        resp = admin_client.post(
             reverse("owner-list"),
             {"first_name": "Jean", "last_name": "Dupont", "email": "jean@test.com"},
         )
         assert resp.status_code == 201
         assert resp.data["last_name"] == "Dupont"
 
-    def test_readonly_cannot_create(self, readonly_client):
-        resp = readonly_client.post(
+    def test_owner_account_cannot_create(self, owner_client):
+        resp = owner_client.post(
             reverse("owner-list"),
             {"first_name": "Jean", "last_name": "Dupont"},
         )

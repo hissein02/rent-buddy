@@ -63,11 +63,8 @@
 		}
 	}
 
-	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
-	$: canCreate = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
+	$: canCreate = $currentUser?.role === 'admin';
 	$: isAdmin = $currentUser?.role === 'admin';
-	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = $currentUser?.role === 'admin' || $currentUser?.role === 'manager';
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -277,22 +274,17 @@
 <Drawer
 	bind:open={showDrawer}
 	{error}
-	title={canEdit ? $t('owners.editOwner') : $t('owners.title')}
+	title={$t('owners.editOwner')}
 	subtitle={editOwner?.display_name ?? ''}
 	on:close={() => (showDrawer = false)}
 >
-	{#if !canEdit}
-		<p class="mb-4 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-			{$t('owners.readOnlyNotice')}
-		</p>
-	{/if}
+	
 	<div class="space-y-4">
 		<div class="flex items-center gap-2">
 			<input
 				id="e-is-company"
 				type="checkbox"
 				bind:checked={editForm.is_company}
-				disabled={!canEdit}
 				class="h-4 w-4 border-gray-300 text-primary-600"
 			/>
 			<label for="e-is-company" class="text-sm text-gray-700">{$t('owners.isCompany')}</label>
@@ -300,36 +292,36 @@
 		{#if editForm.is_company}
 			<div>
 				<label class="label" for="e-company">{$t('owners.companyName')}</label>
-				<input id="e-company" class="input" bind:value={editForm.company_name} disabled={!canEdit} />
+				<input id="e-company" class="input" bind:value={editForm.company_name} />
 			</div>
 		{:else}
 			<div class="grid grid-cols-2 gap-3">
 				<div>
 					<label class="label" for="e-fn">{$t('owners.firstName')}</label>
-					<input id="e-fn" class="input" bind:value={editForm.first_name} disabled={!canEdit} />
+					<input id="e-fn" class="input" bind:value={editForm.first_name} />
 				</div>
 				<div>
 					<label class="label" for="e-ln">{$t('owners.lastName')}</label>
-					<input id="e-ln" class="input" bind:value={editForm.last_name} disabled={!canEdit} />
+					<input id="e-ln" class="input" bind:value={editForm.last_name} />
 				</div>
 			</div>
 		{/if}
 		<div>
 			<label class="label" for="e-email">{$t('common.email')}</label>
-			<input id="e-email" class="input" type="email" bind:value={editForm.email} disabled={!canEdit} />
+			<input id="e-email" class="input" type="email" bind:value={editForm.email} />
 		</div>
 		<div>
 			<label class="label" for="e-phone">{$t('common.phone')}</label>
-			<input id="e-phone" class="input" bind:value={editForm.phone} disabled={!canEdit} />
+			<input id="e-phone" class="input" bind:value={editForm.phone} />
 		</div>
 		<div>
 			<label class="label" for="e-address">{$t('properties.addressLine1')}</label>
-			<textarea id="e-address" class="input" rows="2" bind:value={editForm.address} disabled={!canEdit}></textarea>
+			<textarea id="e-address" class="input" rows="2" bind:value={editForm.address}></textarea>
 		</div>
-		{#if $currentUser?.role !== 'owner'}
+		{#if $currentUser?.role === 'admin'}
 		<div>
 			<label class="label" for="e-notes">Notes</label>
-			<textarea id="e-notes" class="input" rows="2" bind:value={editForm.notes} disabled={!canEdit}></textarea>
+			<textarea id="e-notes" class="input" rows="2" bind:value={editForm.notes}></textarea>
 		</div>
 		{/if}
 	</div>
@@ -354,7 +346,7 @@
 		</section>
 	{/if}
 
-	{#if canDelete && canCreate && editOwner}
+	{#if canCreate && editOwner}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.dangerZone')}</p>
 			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>
@@ -381,11 +373,9 @@
 	<svelte:fragment slot="footer">
 		<div class="action-bar">
 			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-			{#if canEdit}
-				<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
+							<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
 					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
 				</button>
-			{/if}
 		</div>
 	</svelte:fragment>
 </Drawer>

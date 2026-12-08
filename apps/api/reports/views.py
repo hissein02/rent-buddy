@@ -24,7 +24,7 @@ from billing.services.invoice_service import generate_due_invoices_for_all_activ
 from billing.services.rent_service import get_or_create_rent_due, mark_paid, undo_payments
 from tenants.models import Lease, LeaseStatus
 from tenants.services import close_ended_leases
-from core.permissions import CanManageFinance, CanWrite
+from core.permissions import IsAdminRole
 from core.scoping import scope_invoices, scope_leases, scope_units
 from portfolio.models import Unit
 from .serializers import MarkPaidSerializer
@@ -117,7 +117,7 @@ class DashboardKPIView(APIView):
 
 class MarkPaidView(APIView):
     """Record rent received, by rent record or by lease + period start."""
-    permission_classes = [IsAuthenticated, CanWrite]
+    permission_classes = [IsAuthenticated]
     owner_access = True
 
     def post(self, request):
@@ -143,7 +143,7 @@ class MarkPaidView(APIView):
 
 
 class UndoPaymentView(APIView):
-    permission_classes = [IsAuthenticated, CanWrite]
+    permission_classes = [IsAuthenticated]
     owner_access = True
 
     def post(self, request):
@@ -157,7 +157,7 @@ class UndoPaymentView(APIView):
 
 class ArrearsReportView(APIView):
     """Detailed arrears report."""
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
         summary = get_portfolio_arrears_summary()
@@ -250,7 +250,7 @@ def _export(request, headers, rows, filename, sheet_title):
 
 class InvoicesCsvExportView(APIView):
     """Export invoices as CSV or Excel."""
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
         invoices = (
@@ -309,7 +309,7 @@ class PaymentScheduleView(APIView):
 
 class PaymentsCsvExportView(APIView):
     """Export payments as CSV or Excel."""
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
 
     def get(self, request):
         payments = (

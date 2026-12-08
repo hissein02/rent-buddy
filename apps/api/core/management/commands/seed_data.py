@@ -71,34 +71,6 @@ class Command(BaseCommand):
             admin.save()
             self.stdout.write("Created admin user: admin / Admin1234!")
 
-        manager, created = User.objects.get_or_create(
-            username="manager",
-            defaults={
-                "email": "manager@demo.local",
-                "role": "manager",
-                "first_name": "Marie",
-                "last_name": "Gestionnaire",
-            },
-        )
-        if created:
-            manager.set_password("Manager1234!")
-            manager.save()
-            self.stdout.write("Created manager user: manager / Manager1234!")
-
-        accountant, created = User.objects.get_or_create(
-            username="accountant",
-            defaults={
-                "email": "accountant@demo.local",
-                "role": "accountant",
-                "first_name": "Paul",
-                "last_name": "Comptable",
-            },
-        )
-        if created:
-            accountant.set_password("Account1234!")
-            accountant.save()
-            self.stdout.write("Created accountant user: accountant / Account1234!")
-
         actor = admin
 
         # ------------------------------------------------------------------ #

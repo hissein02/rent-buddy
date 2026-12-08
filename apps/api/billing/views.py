@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.permissions import CanManageFinance, IsAdminRole
+from core.permissions import IsAdminRole
 from .filters import InvoiceFilter, PaymentFilter
 from .models import Allocation, Invoice, InvoiceStatus, Payment
 from .serializers import (
@@ -46,7 +46,7 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Invoice.objects.select_related(
         "lease__tenant", "lease__unit__building", "created_by"
     ).prefetch_related("lines").all()
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
     filterset_class = InvoiceFilter
     # company_name matters: a company tenant has no first/last name, so without
     # it searching for "MOOV AFRICA" returns nothing.
@@ -231,7 +231,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         "lease__tenant", "lease__unit", "created_by"
     ).prefetch_related("allocations").all()
     serializer_class = PaymentSerializer
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
     filterset_class = PaymentFilter
     search_fields = [
         "reference",
@@ -298,7 +298,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
 class AllocationViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Allocation.objects.select_related("payment", "invoice", "created_by").all()
     serializer_class = AllocationSerializer
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
 
     @action(
         detail=True,

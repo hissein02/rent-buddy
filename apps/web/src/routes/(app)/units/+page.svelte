@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api/client';
 	import type { Unit, Property } from '$lib/api/types';
-	import { currentUser } from '$lib/stores/auth';
 	import DataTable from '$lib/components/DataTable.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -61,9 +60,6 @@
 		}
 	}
 
-	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
-	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -162,14 +158,12 @@
 				<h1 class="text-2xl font-bold text-white">{$t('units.title')}</h1>
 				<p class="mt-1 text-sm" style="color: #9dd1f1">{$t('units.subtitle')}</p>
 			</div>
-			{#if canEdit}
-				<div class="flex-shrink-0">
+							<div class="flex-shrink-0">
 					<button
 						on:click={() => (showModal = true)}
 						class="btn-on-dark"
 					>+ {$t('units.addUnit')}</button>
 				</div>
-			{/if}
 		</div>
 	</div>
 
@@ -274,19 +268,15 @@
 <Drawer
 	bind:open={showDrawer}
 	{error}
-	title={canEdit ? $t('units.editUnit') : $t('units.title')}
+	title={$t('units.editUnit')}
 	subtitle={editUnit ? `${editUnit.name} · ${editUnit.property_name}` : ''}
 	on:close={() => (showDrawer = false)}
 >
-	{#if !canEdit}
-		<p class="mb-4 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-			{$t('units.readOnlyNotice')}
-		</p>
-	{/if}
+	
 	<div class="space-y-4">
 		<div>
 			<label class="label" for="eu-building">{$t('units.property')}</label>
-			<select id="eu-building" class="input" bind:value={editForm.building} disabled={!canEdit}>
+			<select id="eu-building" class="input" bind:value={editForm.building}>
 				{#each propertyOptions as p}
 					<option value={p.id}>{p.name}</option>
 				{/each}
@@ -295,11 +285,11 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label class="label" for="eu-name">{$t('units.unitName')}</label>
-				<input id="eu-name" class="input" bind:value={editForm.name} disabled={!canEdit} />
+				<input id="eu-name" class="input" bind:value={editForm.name} />
 			</div>
 			<div>
 				<label class="label" for="eu-type">{$t('properties.propertyType')}</label>
-				<select id="eu-type" class="input" bind:value={editForm.unit_type} disabled={!canEdit}>
+				<select id="eu-type" class="input" bind:value={editForm.unit_type}>
 					<option value="apartment">{$t('units.apartment')}</option>
 					<option value="studio">{$t('units.studio')}</option>
 					<option value="villa">Villa</option>
@@ -314,24 +304,24 @@
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label class="label" for="eu-floor">{$t('units.floor')}</label>
-				<input id="eu-floor" class="input" type="number" bind:value={editForm.floor} disabled={!canEdit} placeholder={$t('common.optional')} />
+				<input id="eu-floor" class="input" type="number" bind:value={editForm.floor} placeholder={$t('common.optional')} />
 			</div>
 			<div>
 				<label class="label" for="eu-area">{$t('units.area')}</label>
-				<input id="eu-area" class="input" type="number" step="0.01" bind:value={editForm.surface_area} disabled={!canEdit} placeholder={$t('common.optional')} />
+				<input id="eu-area" class="input" type="number" step="0.01" bind:value={editForm.surface_area} placeholder={$t('common.optional')} />
 			</div>
 		</div>
 		<div>
 			<label class="label" for="eu-desc">{$t('units.description')}</label>
-			<textarea id="eu-desc" class="input" rows="2" bind:value={editForm.description} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
+			<textarea id="eu-desc" class="input" rows="2" bind:value={editForm.description} placeholder={$t('common.optional')}></textarea>
 		</div>
 		<div class="flex items-center gap-2">
-			<input id="eu-active" type="checkbox" bind:checked={editForm.is_active} disabled={!canEdit} class="h-4 w-4 border-gray-300 text-primary-600" />
+			<input id="eu-active" type="checkbox" bind:checked={editForm.is_active} class="h-4 w-4 border-gray-300 text-primary-600" />
 			<label for="eu-active" class="text-sm text-gray-700">Active</label>
 		</div>
 	</div>
 	<!-- Record actions live in the body, so the footer can never overflow -->
-	{#if canDelete && editUnit}
+	{#if editUnit}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.dangerZone')}</p>
 			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>
@@ -358,11 +348,9 @@
 	<svelte:fragment slot="footer">
 		<div class="action-bar">
 			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-			{#if canEdit}
-				<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
+							<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
 					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
 				</button>
-			{/if}
 		</div>
 	</svelte:fragment>
 </Drawer>

@@ -25,9 +25,6 @@
 
 	$: availableUnits = unitOptions.filter((u) => !u.is_occupied);
 
-	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
-	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	// Rent is a unit price per month; a period bills that times the interval.
 	$: newPeriodTotal =
@@ -358,7 +355,7 @@
 <Drawer
 	bind:open={showDrawer}
 	{error}
-	title={canEdit ? $t('leases.editLease') : $t('leases.title')}
+	title={$t('leases.editLease')}
 	subtitle={editLease ? `${editLease.tenant_name} · ${editLease.unit_name}` : ''}
 	on:close={() => (showDrawer = false)}
 >
@@ -385,21 +382,17 @@
 			</div>
 		</div>
 
-		{#if !canEdit}
-			<p class="mb-4 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-				{$t('leases.readOnlyNotice')}
-			</p>
-		{/if}
+		
 
 		<!-- Editable fields -->
 		<div class="space-y-4">
 			<div>
 				<label class="label" for="el-end">{$t('leases.endDate')} ({$t('common.optional')})</label>
-				<input id="el-end" class="input" type="date" bind:value={editForm.end_date} disabled={!canEdit} />
+				<input id="el-end" class="input" type="date" bind:value={editForm.end_date} />
 			</div>
 			<div>
 				<label class="label" for="el-rent">{$t('leases.rentAmount')}</label>
-				<input id="el-rent" class="input" type="number" step="0.01" bind:value={editForm.rent_unit_price} disabled={!canEdit} />
+				<input id="el-rent" class="input" type="number" step="0.01" bind:value={editForm.rent_unit_price} />
 				{#if editPeriodTotal > 0 && Number(editLease?.billing_interval_months) > 1}
 					<p class="mt-1 text-xs text-gray-500">
 						{$t('leases.rentPeriodTotal')}: {editLease?.billing_interval_months} ×
@@ -414,7 +407,7 @@
 		</div>
 
 		<!-- Terminate confirm section -->
-		{#if showTerminateConfirm && canEdit && editLease.status === 'active'}
+		{#if showTerminateConfirm && editLease.status === 'active'}
 			<div class="mt-5 border border-red-200 bg-red-50 p-4">
 				<p class="mb-3 text-sm font-medium text-red-800">{$t('leases.terminateConfirm')}</p>
 				<div class="mb-3">
@@ -476,25 +469,25 @@
 
 	<!-- Record actions live in the body: an admin can have several of them and
 	     they must never push the footer's Save/Close out of the panel. -->
-	{#if editLease && (canEdit || canDelete)}
+	{#if editLease}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.recordActions')}</p>
 			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>
 			<div class="danger-zone__actions">
-				{#if canEdit && editLease.status === 'draft'}
+				{#if editLease.status === 'draft'}
 					<button class="btn-secondary btn-sm" on:click={activate}>{$t('leases.activate')}</button>
 				{/if}
-				{#if canEdit && editLease.status === 'active' && !showTerminateConfirm}
+				{#if editLease.status === 'active' && !showTerminateConfirm}
 					<button class="btn-danger-quiet btn-sm" on:click={() => (showTerminateConfirm = true)}>
 						{$t('leases.terminate')}
 					</button>
 				{/if}
-				{#if canDelete && !showDeleteConfirm && !showTerminateConfirm && !forcePlan}
+				{#if !showDeleteConfirm && !showTerminateConfirm && !forcePlan}
 					<button class="btn-danger-quiet btn-sm" on:click={() => (showDeleteConfirm = true)}>
 						{$t('common.delete')}
 					</button>
 				{/if}
-				{#if showDeleteConfirm && canDelete}
+				{#if showDeleteConfirm}
 					<span class="self-center text-xs font-medium text-red-800">
 						{$t('common.confirmDelete')}
 					</span>
@@ -512,7 +505,7 @@
 	<svelte:fragment slot="footer">
 		<div class="action-bar">
 			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-			{#if canEdit && editLease?.status !== 'terminated'}
+			{#if editLease?.status !== 'terminated'}
 				<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
 					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
 				</button>

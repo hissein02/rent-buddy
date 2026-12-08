@@ -2,7 +2,6 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api/client';
 	import type { Property, Owner } from '$lib/api/types';
-	import { currentUser } from '$lib/stores/auth';
 	import NotesPanel from '$lib/components/NotesPanel.svelte';
 	import DataTable from '$lib/components/DataTable.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
@@ -64,9 +63,6 @@
 		}
 	}
 
-	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
-	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -160,14 +156,12 @@
 				<h1 class="text-2xl font-bold text-white">{$t('properties.title')}</h1>
 				<p class="mt-1 text-sm" style="color: #9dd1f1">{$t('properties.subtitle')}</p>
 			</div>
-			{#if canEdit}
-				<div class="flex-shrink-0">
+							<div class="flex-shrink-0">
 					<button
 						on:click={() => (showModal = true)}
 						class="btn-on-dark"
 					>+ {$t('properties.addProperty')}</button>
 				</div>
-			{/if}
 		</div>
 	</div>
 
@@ -260,23 +254,19 @@
 <Drawer
 	bind:open={showDrawer}
 	{error}
-	title={canEdit ? $t('properties.editProperty') : $t('nav.properties')}
+	title={$t('properties.editProperty')}
 	subtitle={editProperty?.name ?? ''}
 	on:close={() => (showDrawer = false)}
 >
-	{#if !canEdit}
-		<p class="mb-4 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-			{$t('properties.readOnlyNotice')}
-		</p>
-	{/if}
+	
 	<div class="space-y-4">
 		<div>
 			<label class="label" for="ep-name">{$t('common.name')}</label>
-			<input id="ep-name" class="input" bind:value={editForm.name} disabled={!canEdit} required />
+			<input id="ep-name" class="input" bind:value={editForm.name} required />
 		</div>
 		<div>
 			<label class="label" for="ep-type">{$t('properties.propertyType')}</label>
-			<select id="ep-type" class="input" bind:value={editForm.property_type} disabled={!canEdit}>
+			<select id="ep-type" class="input" bind:value={editForm.property_type}>
 				<option value="residential">{$t('properties.residential')}</option>
 				<option value="commercial">{$t('properties.commercial')}</option>
 				<option value="mixed">{$t('properties.mixed')}</option>
@@ -285,7 +275,7 @@
 		</div>
 		<div>
 			<label class="label" for="ep-owner">{$t('properties.owner')}</label>
-			<select id="ep-owner" class="input" bind:value={editForm.owner} disabled={!canEdit}>
+			<select id="ep-owner" class="input" bind:value={editForm.owner}>
 				{#each owners as o}
 					<option value={o.id}>{o.display_name}</option>
 				{/each}
@@ -293,25 +283,25 @@
 		</div>
 		<div>
 			<label class="label" for="ep-addr1">{$t('properties.addressLine1')}</label>
-			<input id="ep-addr1" class="input" bind:value={editForm.address_line1} disabled={!canEdit} />
+			<input id="ep-addr1" class="input" bind:value={editForm.address_line1} />
 		</div>
 		<div>
 			<label class="label" for="ep-addr2">{$t('properties.addressLine2')}</label>
-			<input id="ep-addr2" class="input" bind:value={editForm.address_line2} disabled={!canEdit} placeholder={$t('common.optional')} />
+			<input id="ep-addr2" class="input" bind:value={editForm.address_line2} placeholder={$t('common.optional')} />
 		</div>
 		<div class="grid grid-cols-2 gap-3">
 			<div>
 				<label class="label" for="ep-city">{$t('properties.city')}</label>
-				<input id="ep-city" class="input" bind:value={editForm.city} disabled={!canEdit} />
+				<input id="ep-city" class="input" bind:value={editForm.city} />
 			</div>
 			<div>
 				<label class="label" for="ep-country">{$t('properties.country')}</label>
-				<input id="ep-country" class="input" bind:value={editForm.country} disabled={!canEdit} />
+				<input id="ep-country" class="input" bind:value={editForm.country} />
 			</div>
 		</div>
 		<div>
 			<label class="label" for="ep-desc">{$t('units.description')}</label>
-			<textarea id="ep-desc" class="input" rows="2" bind:value={editForm.description} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
+			<textarea id="ep-desc" class="input" rows="2" bind:value={editForm.description} placeholder={$t('common.optional')}></textarea>
 		</div>
 	</div>
 	<!-- Record actions live in the body, so the footer can never overflow -->
@@ -319,7 +309,7 @@
 		<NotesPanel property={editProperty.id} />
 	{/if}
 
-	{#if canDelete && editProperty}
+	{#if editProperty}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.dangerZone')}</p>
 			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>
@@ -346,11 +336,9 @@
 	<svelte:fragment slot="footer">
 		<div class="action-bar">
 			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-			{#if canEdit}
-				<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
+							<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
 					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
 				</button>
-			{/if}
 		</div>
 	</svelte:fragment>
 </Drawer>

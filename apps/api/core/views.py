@@ -9,14 +9,20 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .pagination import StandardPagination
 from .permissions import IsAdminRole
+from .services import delete_account
+from .sessions import end_sessions
 from .serializers import (
     AdminSetPasswordSerializer,
+    ChangePasswordSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
 )
 
 User = get_user_model()
+
+# "system" is the inactive account that background jobs act as.
+MANAGEABLE_USERS = User.objects.exclude(username="system").filter(deleted_at__isnull=True)
 
 
 # ── Auth ────────────────────────────────────────────────────────────────
@@ -65,13 +71,32 @@ class MeView(APIView):
         return Response(serializer.data)
 
 
+class ChangePasswordView(APIView):
+    """Any signed-in user changes their own password."""
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+    owner_access = True
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        user = request.user
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        end_sessions(user)
+        # Fresh tokens, so the person changing it stays signed in here.
+        refresh = RefreshToken.for_user(user)
+        return Response({"access": str(refresh.access_token), "refresh": str(refresh)})
+
+
 # ── User Management (admin-only) ───────────────────────────────────────
 
 class UserListCreateView(generics.ListCreateAPIView):
     """Admin-only: list all users (paginated) / create a new user."""
     permission_classes = [IsAuthenticated, IsAdminRole]
     pagination_class = StandardPagination
-    queryset = User.objects.all().order_by("username")
+    queryset = MANAGEABLE_USERS.prefetch_related("owner_records").order_by("username")
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -86,14 +111,11 @@ class UserListCreateView(generics.ListCreateAPIView):
 
 
 class UserDetailView(APIView):
-    """Admin-only: retrieve, update, or soft-delete a single user."""
+    """Admin-only: retrieve, update, or delete a single user."""
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def _get_user(self, pk):
-        try:
-            return User.objects.get(pk=pk)
-        except User.DoesNotExist:
-            return None
+        return MANAGEABLE_USERS.filter(pk=pk).first()
 
     def get(self, request, pk):
         user = self._get_user(pk)
@@ -136,9 +158,7 @@ class UserDetailView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Soft-delete: deactivate instead of hard-delete to preserve FK integrity
-        user.is_active = False
-        user.save(update_fields=["is_active"])
+        delete_account(user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -147,13 +167,18 @@ class UserSetPasswordView(APIView):
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def post(self, request, pk):
-        try:
-            user = User.objects.get(pk=pk)
-        except User.DoesNotExist:
+        user = MANAGEABLE_USERS.filter(pk=pk).first()
+        if not user:
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        if user.pk == request.user.pk:
+            return Response(
+                {"detail": "Use Change password for your own account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-        serializer = AdminSetPasswordSerializer(data=request.data)
+        serializer = AdminSetPasswordSerializer(data=request.data, context={"user": user})
         serializer.is_valid(raise_exception=True)
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
+        end_sessions(user)
         return Response({"detail": "Password updated successfully."})

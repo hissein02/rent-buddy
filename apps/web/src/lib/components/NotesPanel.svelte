@@ -25,7 +25,6 @@
 	let error = '';
 
 	$: isOwner = $currentUser?.role === 'owner';
-	$: canAdd = !!$currentUser && $currentUser.role !== 'read_only';
 	$: target = property ? `property=${property}` : `lease=${lease}`;
 	$: load(target);
 
@@ -76,8 +75,7 @@
 <section class="mt-6 border-t border-gray-200 pt-4">
 	<h3 class="mb-3 text-sm font-semibold text-gray-900">{$t('notes.title')}</h3>
 
-	{#if canAdd}
-		<div class="mb-4 space-y-2 bg-gray-50 p-3">
+			<div class="mb-4 space-y-2 bg-gray-50 p-3">
 			<div class="grid grid-cols-2 gap-2">
 				<input class="input" type="date" bind:value={form.date} aria-label={$t('notes.date')} />
 				<select class="input" bind:value={form.category} aria-label={$t('notes.category')}>
@@ -107,7 +105,6 @@
 				</div>
 			</div>
 		</div>
-	{/if}
 
 	{#if error}<p class="mb-2 text-sm text-red-600">{error}</p>{/if}
 

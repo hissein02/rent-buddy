@@ -6,7 +6,7 @@ from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
 from core.mixins import AuditedDestroyMixin
-from core.permissions import CanManageLease, CanWriteManagerDelete, IsAdminRole
+from core.permissions import IsAdminRole
 from core.scoping import is_owner, scope_leases, scope_tenants
 from .filters import TenantFilter, LeaseFilter
 from .models import Tenant, Lease
@@ -30,7 +30,7 @@ from .services import (
 class TenantViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Tenant.objects.all()
     serializer_class = TenantSerializer
-    permission_classes = [IsAuthenticated, CanWriteManagerDelete]
+    permission_classes = [IsAuthenticated]
     filterset_class = TenantFilter
     search_fields = ["first_name", "last_name", "company_name", "email", "phone"]
     ordering_fields = ["last_name", "company_name", "created_at"]
@@ -51,7 +51,7 @@ class TenantViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
 class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Lease.objects.select_related("unit__building", "tenant", "created_by").all()
     serializer_class = LeaseSerializer
-    permission_classes = [IsAuthenticated, CanWriteManagerDelete]
+    permission_classes = [IsAuthenticated]
     filterset_class = LeaseFilter
     search_fields = ["tenant__first_name", "tenant__last_name", "tenant__company_name", "unit__name"]
     ordering_fields = ["start_date", "end_date", "rent_unit_price", "created_at"]
@@ -71,7 +71,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
         detail=True,
         methods=["post"],
         url_path="activate",
-        permission_classes=[IsAuthenticated, CanManageLease],
+        permission_classes=[IsAuthenticated],
     )
     def activate(self, request, pk=None):
         lease = self.get_object()
@@ -82,7 +82,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
         detail=True,
         methods=["post"],
         url_path="terminate",
-        permission_classes=[IsAuthenticated, CanManageLease],
+        permission_classes=[IsAuthenticated],
     )
     def terminate(self, request, pk=None):
         lease = self.get_object()
@@ -130,7 +130,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
         detail=True,
         methods=["post"],
         url_path="renew",
-        permission_classes=[IsAuthenticated, CanManageLease],
+        permission_classes=[IsAuthenticated],
     )
     def renew(self, request, pk=None):
         lease = self.get_object()

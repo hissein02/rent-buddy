@@ -1,7 +1,8 @@
 import django_filters
 from rest_framework import viewsets
 
-from core.permissions import IsManagerOrAbove
+from rest_framework.permissions import IsAuthenticated
+from core.permissions import IsAdminRole
 from .models import AuditLog
 from .serializers import AuditLogSerializer
 
@@ -22,7 +23,7 @@ class AuditLogFilter(django_filters.FilterSet):
 class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditLog.objects.select_related("actor").all()
     serializer_class = AuditLogSerializer
-    permission_classes = [IsManagerOrAbove]
+    permission_classes = [IsAuthenticated, IsAdminRole]
     filterset_class = AuditLogFilter
     search_fields = ["object_repr", "reason"]
     ordering_fields = ["created_at"]

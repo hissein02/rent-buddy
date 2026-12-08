@@ -6,7 +6,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from core.permissions import CanManageFinance
+from core.permissions import IsAdminRole
 from .models import DepositTransaction
 from .serializers import DepositTransactionSerializer
 from .services import get_deposit_balance, record_deposit_received, refund_deposit
@@ -15,7 +15,7 @@ from .services import get_deposit_balance, record_deposit_received, refund_depos
 class DepositTransactionViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = DepositTransaction.objects.select_related("lease__tenant", "created_by").all()
     serializer_class = DepositTransactionSerializer
-    permission_classes = [IsAuthenticated, CanManageFinance]
+    permission_classes = [IsAuthenticated, IsAdminRole]
     filterset_fields = ["lease", "transaction_type"]
     ordering = ["-date"]
 

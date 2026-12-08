@@ -114,7 +114,7 @@ class TestPreviewReflectsGeneration:
         void_invoice(inv, reason="erreur", actor=admin_user)
         assert admin_client.get(f"/api/v1/invoices/{inv.pk}/preview/").status_code == 200
 
-    @pytest.mark.parametrize("client_name", ["agent_client", "readonly_client"])
+    @pytest.mark.parametrize("client_name", ["owner_client"])
     def test_preview_is_finance_only(self, request, client_name, company, lease, admin_user):
         inv = _make(lease, admin_user, "PRV-10")
         client = request.getfixturevalue(client_name)

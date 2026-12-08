@@ -62,9 +62,6 @@
 		}
 	}
 
-	$: canEdit = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
-	// Mirrors the API: delete and lease-lifecycle actions are admin/manager only.
-	$: canDelete = ['admin', 'manager', 'owner'].includes($currentUser?.role ?? '');
 
 	let showDeleteConfirm = false;
 	let deleting = false;
@@ -143,14 +140,12 @@
 				<h1 class="text-2xl font-bold text-white">{$t('tenants.title')}</h1>
 				<p class="mt-1 text-sm" style="color: #9dd1f1">{$t('tenants.subtitle')}</p>
 			</div>
-			{#if canEdit}
-				<div class="flex-shrink-0">
+							<div class="flex-shrink-0">
 					<button
 						on:click={() => (showModal = true)}
 						class="btn-on-dark"
 					>+ {$t('tenants.addTenant')}</button>
 				</div>
-			{/if}
 		</div>
 	</div>
 
@@ -234,62 +229,58 @@
 <Drawer
 	bind:open={showDrawer}
 	{error}
-	title={canEdit ? $t('tenants.editTenant') : $t('tenants.title')}
+	title={$t('tenants.editTenant')}
 	subtitle={editTenant?.display_name ?? ''}
 	on:close={() => (showDrawer = false)}
 >
-	{#if !canEdit}
-		<p class="mb-4 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-			{$t('tenants.readOnlyNotice')}
-		</p>
-	{/if}
+	
 	<div class="space-y-4">
 		<div class="flex items-center gap-2">
-			<input id="et-is-company" type="checkbox" bind:checked={editForm.is_company} disabled={!canEdit} class="h-4 w-4 border-gray-300 text-primary-600" />
+			<input id="et-is-company" type="checkbox" bind:checked={editForm.is_company} class="h-4 w-4 border-gray-300 text-primary-600" />
 			<label for="et-is-company" class="text-sm text-gray-700">{$t('tenants.isCompany')}</label>
 		</div>
 		{#if editForm.is_company}
 			<div>
 				<label class="label" for="et-company">{$t('tenants.companyName')}</label>
-				<input id="et-company" class="input" bind:value={editForm.company_name} disabled={!canEdit} />
+				<input id="et-company" class="input" bind:value={editForm.company_name} />
 			</div>
 		{:else}
 			<div class="grid grid-cols-2 gap-3">
 				<div>
 					<label class="label" for="et-fn">{$t('tenants.firstName')}</label>
-					<input id="et-fn" class="input" bind:value={editForm.first_name} disabled={!canEdit} />
+					<input id="et-fn" class="input" bind:value={editForm.first_name} />
 				</div>
 				<div>
 					<label class="label" for="et-ln">{$t('tenants.lastName')}</label>
-					<input id="et-ln" class="input" bind:value={editForm.last_name} disabled={!canEdit} />
+					<input id="et-ln" class="input" bind:value={editForm.last_name} />
 				</div>
 			</div>
 		{/if}
 		<div>
 			<label class="label" for="et-email">{$t('common.email')}</label>
-			<input id="et-email" class="input" type="email" bind:value={editForm.email} disabled={!canEdit} />
+			<input id="et-email" class="input" type="email" bind:value={editForm.email} />
 		</div>
 		<div>
 			<label class="label" for="et-phone">{$t('common.phone')}</label>
-			<input id="et-phone" class="input" bind:value={editForm.phone} disabled={!canEdit} />
+			<input id="et-phone" class="input" bind:value={editForm.phone} />
 		</div>
 		<div>
 			<label class="label" for="et-id">{$t('tenants.idNumber')}</label>
-			<input id="et-id" class="input" bind:value={editForm.id_number} disabled={!canEdit} placeholder={$t('common.optional')} />
+			<input id="et-id" class="input" bind:value={editForm.id_number} placeholder={$t('common.optional')} />
 		</div>
 		<div>
 			<label class="label" for="et-address">{$t('common.address')}</label>
-			<textarea id="et-address" class="input" rows="2" bind:value={editForm.address} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
+			<textarea id="et-address" class="input" rows="2" bind:value={editForm.address} placeholder={$t('common.optional')}></textarea>
 		</div>
-		{#if $currentUser?.role !== 'owner'}
+		{#if $currentUser?.role === 'admin'}
 		<div>
 			<label class="label" for="et-notes">{$t('common.notes')}</label>
-			<textarea id="et-notes" class="input" rows="2" bind:value={editForm.notes} disabled={!canEdit} placeholder={$t('common.optional')}></textarea>
+			<textarea id="et-notes" class="input" rows="2" bind:value={editForm.notes} placeholder={$t('common.optional')}></textarea>
 		</div>
 		{/if}
 	</div>
 	<!-- Record actions live in the body, so the footer can never overflow -->
-	{#if canDelete && editTenant}
+	{#if editTenant}
 		<div class="danger-zone">
 			<p class="danger-zone__title">{$t('common.dangerZone')}</p>
 			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>
@@ -316,11 +307,9 @@
 	<svelte:fragment slot="footer">
 		<div class="action-bar">
 			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-			{#if canEdit}
-				<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
+							<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
 					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
 				</button>
-			{/if}
 		</div>
 	</svelte:fragment>
 </Drawer>

@@ -20,7 +20,7 @@ class NoteSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
 
     def get_can_edit(self, note):
         user = self.context["request"].user
-        return note.created_by_id == user.pk if is_owner(user) else user.can_write
+        return not is_owner(user) or note.created_by_id == user.pk
 
     def validate(self, attrs):
         prop = attrs.get("property", getattr(self.instance, "property", None))

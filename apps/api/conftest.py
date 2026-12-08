@@ -29,50 +29,9 @@ def admin_user(db):
 
 
 @pytest.fixture
-def manager_user(db):
+def owner_user(db):
     return User.objects.create_user(
-        username="manager",
-        email="manager@test.com",
-        password="TestPass123!",
-        role="manager",
-        first_name="Manager",
-        last_name="User",
-    )
-
-
-@pytest.fixture
-def accountant_user(db):
-    return User.objects.create_user(
-        username="accountant",
-        email="accountant@test.com",
-        password="TestPass123!",
-        role="accountant",
-        first_name="Accountant",
-        last_name="User",
-    )
-
-
-@pytest.fixture
-def agent_user(db):
-    return User.objects.create_user(
-        username="agent",
-        email="agent@test.com",
-        password="TestPass123!",
-        role="agent",
-        first_name="Agent",
-        last_name="User",
-    )
-
-
-@pytest.fixture
-def readonly_user(db):
-    return User.objects.create_user(
-        username="readonly",
-        email="readonly@test.com",
-        password="TestPass123!",
-        role="read_only",
-        first_name="Read",
-        last_name="Only",
+        username="owner", email="owner@test.com", password="TestPass123!", role="owner"
     )
 
 
@@ -83,24 +42,6 @@ def admin_client(api_client, admin_user):
 
 
 @pytest.fixture
-def manager_client(api_client, manager_user):
-    api_client.force_authenticate(user=manager_user)
-    return api_client
-
-
-@pytest.fixture
-def accountant_client(api_client, accountant_user):
-    api_client.force_authenticate(user=accountant_user)
-    return api_client
-
-
-@pytest.fixture
-def agent_client(api_client, agent_user):
-    api_client.force_authenticate(user=agent_user)
-    return api_client
-
-
-@pytest.fixture
-def readonly_client(api_client, readonly_user):
-    api_client.force_authenticate(user=readonly_user)
+def owner_client(api_client, owner_user):
+    api_client.force_authenticate(user=owner_user)
     return api_client

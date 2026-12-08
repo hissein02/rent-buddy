@@ -26,11 +26,8 @@ export const PAYMENT_STATUS_COLORS: Record<string, BadgeVariant> = {
 /* The role name is the information. A colour per role adds none, and red on
    "admin" reads as an error rather than a privilege level. */
 export const ROLE_COLORS: Record<string, BadgeVariant> = {
-	admin: 'gray',
-	manager: 'gray',
-	accountant: 'gray',
-	agent: 'gray',
-	read_only: 'gray'
+	admin: 'red',
+	owner: 'blue'
 };
 
 /** Returns translated invoice status label using the current locale. */
@@ -93,10 +90,7 @@ export const LEASE_STATUS_LABELS: Record<string, string> = {
 
 export const ROLE_LABELS: Record<string, string> = {
 	admin: 'Admin',
-	manager: 'Manager',
-	accountant: 'Accountant',
-	agent: 'Agent',
-	read_only: 'Read Only'
+	owner: 'Property owner'
 };
 
 export const VARIANT_CLASSES: Record<BadgeVariant, string> = {

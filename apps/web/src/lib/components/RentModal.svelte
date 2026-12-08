@@ -14,7 +14,6 @@
 	import { createEventDispatcher } from 'svelte';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
-	import { currentUser } from '$lib/stores/auth';
 	import { formatCurrency, formatDate } from '$lib/utils/format';
 	import Modal from './Modal.svelte';
 
@@ -31,7 +30,6 @@
 
 	$: if (rent) reset(rent);
 	$: balance = rent ? rent.amount - rent.paid : 0;
-	$: canWrite = !!$currentUser && $currentUser.role !== 'read_only';
 
 	function reset(r: RentDue) {
 		amount = r.amount - r.paid;
@@ -80,7 +78,7 @@
 			<dd class="text-right">{formatCurrency(rent.paid, rent.currency)}</dd>
 		</dl>
 
-		{#if balance > 0 && canWrite}
+		{#if balance > 0}
 			<div class="mt-4 grid grid-cols-3 gap-2">
 				<div>
 					<label class="label" for="r-amount">{$t('rent.amount')}</label>
@@ -104,13 +102,13 @@
 	<svelte:fragment slot="footer">
 		<div class="flex justify-between gap-3">
 			<div>
-				{#if rent && rent.paid > 0 && canWrite}
+				{#if rent && rent.paid > 0}
 					<button class="btn-danger-quiet" on:click={undo} disabled={saving}>{$t('rent.undo')}</button>
 				{/if}
 			</div>
 			<div class="flex gap-3">
 				<button class="btn-secondary" on:click={() => (rent = null)}>{$t('common.close')}</button>
-				{#if balance > 0 && canWrite}
+				{#if balance > 0}
 					<button class="btn-primary" on:click={markPaid} disabled={saving || !amount}>
 						{$t('rent.markPaid')}
 					</button>

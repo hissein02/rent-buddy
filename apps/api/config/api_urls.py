@@ -1,7 +1,7 @@
 from django.urls import path, include
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from core.views import LoginView, LogoutView, MeView
+from core.views import ChangePasswordView, LoginView, LogoutView, MeView
 
 urlpatterns = [
     # Auth
@@ -9,6 +9,7 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
     path("auth/me/", MeView.as_view(), name="auth-me"),
+    path("auth/change-password/", ChangePasswordView.as_view(), name="auth-change-password"),
     # Resources
     path("", include("core.urls")),
     path("", include("portfolio.urls")),

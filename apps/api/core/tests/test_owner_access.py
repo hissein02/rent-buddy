@@ -205,3 +205,13 @@ def test_admin_grants_and_revokes_access(world):
     assert token.get(f"{API}/properties/").status_code == 200
     assert world["admin"].delete(url).status_code == 204
     assert token.get(f"{API}/properties/").status_code == 401
+
+
+@pytest.mark.parametrize("action", ["activate", "terminate", "renew"])
+def test_cannot_act_on_someone_elses_lease(world, action):
+    lease = world["mine"]["lease"]
+    response = world["relative"].post(
+        f"{API}/leases/{lease.pk}/{action}/",
+        {"reason": "x", "termination_date": str(date.today())},
+    )
+    assert response.status_code == 404

@@ -5,11 +5,11 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from core.mixins import AuditedDestroyMixin
 from core.models import Role
-from core.permissions import CanWriteManagerDelete, IsAdminRole, NotOwnerAccount
+from core.permissions import IsAdminRole
+from core.sessions import end_sessions
 from core.scoping import scope_owners, scope_properties, scope_units
 from .filters import PropertyFilter, UnitFilter
 from .models import Owner, Property, Unit
@@ -25,7 +25,7 @@ from .serializers import (
 class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Owner.objects.all()
     serializer_class = OwnerSerializer
-    permission_classes = [IsAuthenticated, CanWriteManagerDelete]
+    permission_classes = [IsAuthenticated]
     search_fields = ["first_name", "last_name", "company_name", "email", "phone"]
     ordering_fields = ["last_name", "company_name", "created_at"]
     ordering = ["last_name"]
@@ -37,7 +37,7 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         # Owner accounts may edit their own details, not add or remove owners.
         if self.action in ("create", "destroy"):
-            return [*super().get_permissions(), NotOwnerAccount()]
+            return [*super().get_permissions(), IsAdminRole()]
         return super().get_permissions()
 
     @action(
@@ -71,8 +71,7 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
             account.is_active = True
             account.set_password(serializer.validated_data["password"])
             account.save()
-            for token in OutstandingToken.objects.filter(user=account):
-                BlacklistedToken.objects.get_or_create(token=token)
+            end_sessions(account)
             owner.account = account
             owner.save(update_fields=["account", "updated_at"])
 
@@ -81,7 +80,7 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
 
 class PropertyViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Property.objects.select_related("owner").all()
-    permission_classes = [IsAuthenticated, CanWriteManagerDelete]
+    permission_classes = [IsAuthenticated]
     filterset_class = PropertyFilter
     search_fields = ["name", "address_line1", "city"]
     ordering_fields = ["name", "city", "created_at"]
@@ -107,7 +106,7 @@ class PropertyViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
 class UnitViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Unit.objects.select_related("building", "building__owner").all()
     serializer_class = UnitSerializer
-    permission_classes = [IsAuthenticated, CanWriteManagerDelete]
+    permission_classes = [IsAuthenticated]
     filterset_class = UnitFilter
     search_fields = ["name", "building__name"]
     ordering_fields = ["name", "building__name", "created_at"]

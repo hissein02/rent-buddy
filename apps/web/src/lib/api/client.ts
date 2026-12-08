@@ -141,6 +141,37 @@ export const api = {
 
 	me: () => apiFetch<import('./types').User>('/auth/me/'),
 
+	changePassword: async (oldPassword: string, newPassword: string) => {
+		const tokens = await apiFetch<{ access: string; refresh: string }>('/auth/change-password/', {
+			method: 'POST',
+			body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
+		});
+		// The old tokens are now dead. Replace them where they were stored, without
+		// extending a "remember me" session.
+		const storage = localStorage.getItem('refresh_token') ? localStorage : sessionStorage;
+		storage.setItem('access_token', tokens.access);
+		storage.setItem('refresh_token', tokens.refresh);
+	},
+
+	// Users (admin only)
+	users: {
+		list: (params = '') =>
+			apiFetch<PaginatedResponse<import('./types').User>>(`/users/?${params}`),
+		create: (data: import('./types').UserCreatePayload) =>
+			apiFetch<import('./types').User>('/users/', { method: 'POST', body: JSON.stringify(data) }),
+		update: (id: number, data: import('./types').UserUpdatePayload) =>
+			apiFetch<import('./types').User>(`/users/${id}/`, {
+				method: 'PATCH',
+				body: JSON.stringify(data)
+			}),
+		delete: (id: number) => apiFetch(`/users/${id}/`, { method: 'DELETE' }),
+		setPassword: (id: number, newPassword: string) =>
+			apiFetch<{ detail: string }>(`/users/${id}/set-password/`, {
+				method: 'POST',
+				body: JSON.stringify({ new_password: newPassword })
+			})
+	},
+
 	// Owners
 	owners: {
 		list: (params = '') =>

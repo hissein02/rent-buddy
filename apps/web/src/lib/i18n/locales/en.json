@@ -17,7 +17,8 @@
     "reports": "Reports",
     "admin": "Admin",
     "preferences": "Preferences",
-    "deposits": "Deposits"
+    "deposits": "Deposits",
+    "users": "Users"
   },
   "common": {
     "save": "Save",
@@ -136,10 +137,7 @@
     },
     "role": {
       "admin": "Admin",
-      "manager": "Manager",
-      "accountant": "Accountant",
-      "agent": "Agent",
-      "read_only": "Read Only"
+      "owner": "Property owner"
     },
     "deposit": {
       "held": "Held",
@@ -233,7 +231,6 @@
     "mixed": "Mixed",
     "units": "Units",
     "noProperties": "No properties found",
-    "readOnlyNotice": "You have read-only access. Contact an admin to make changes.",
     "deleteConfirm": "Delete this property?",
     "searchPlaceholder": "Search properties…",
     "created": "Property created",
@@ -257,7 +254,6 @@
     "currency": "Currency",
     "description": "Description",
     "noUnits": "No units found",
-    "readOnlyNotice": "You have read-only access. Contact an admin to make changes.",
     "searchPlaceholder": "Search units…",
     "tenant": "Tenant",
     "status": "Status",
@@ -288,7 +284,6 @@
     "isCompany": "This is a company",
     "noOwners": "No owners found",
     "searchPlaceholder": "Search owners…",
-    "readOnlyNotice": "You have read-only access. Contact an admin to make changes.",
     "displayName": "Name",
     "propertiesCount": "Properties",
     "created": "Owner created",
@@ -308,7 +303,6 @@
     "idNumber": "ID Number",
     "noTenants": "No tenants found",
     "searchPlaceholder": "Search tenants…",
-    "readOnlyNotice": "You have read-only access. Contact an admin to make changes.",
     "displayName": "Name",
     "created": "Tenant created",
     "updated": "Tenant updated",
@@ -337,7 +331,6 @@
     "dueDayOfMonth": "Due Day of Month",
     "noLeases": "No leases found",
     "searchPlaceholder": "Search leases…",
-    "readOnlyNotice": "You have read-only access. Contact an admin to make changes.",
     "status": "Status",
     "period": "Period",
     "activateConfirm": "Activate this lease?",
@@ -590,10 +583,6 @@
     "passwordMismatch": "Passwords do not match",
     "noUsers": "No users found",
     "searchPlaceholder": "Search users…",
-    "deactivate": "Deactivate",
-    "activate": "Activate",
-    "deactivateConfirm": "Deactivate this user?",
-    "activateConfirm": "Activate this user?",
     "created": "User created",
     "updated": "User updated",
     "leavePasswordBlank": "Leave blank to keep current password",
@@ -601,9 +590,11 @@
     "inactiveHint": "Inactive users cannot log in",
     "minimumChars": "Minimum 8 characters",
     "resetPassword": "Reset Password",
-    "deactivated": "User deactivated successfully",
     "passwordUpdated": "Password updated successfully",
-    "deactivateConfirm2": "Are you sure you want to deactivate \"{username}\"? This will disable their account."
+    "manages": "Manages the properties of",
+    "managesHint": "Without a selection this account sees nothing.",
+    "deleteConfirm": "Delete \"{username}\" permanently? This cannot be undone. To block sign-in temporarily, switch off Active instead.",
+    "deleted": "Account deleted"
   },
   "company": {
     "title": "Company Info",
@@ -921,5 +912,12 @@
     "revoke": "Remove access",
     "revokeConfirm": "Remove this owner's access?",
     "saved": "Access saved."
+  },
+  "password": {
+    "title": "Change password",
+    "current": "Current password",
+    "new": "New password",
+    "repeat": "Repeat new password",
+    "done": "Password changed. Other devices have been signed out."
   }
 }

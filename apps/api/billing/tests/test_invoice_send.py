@@ -138,7 +138,7 @@ class TestSendInvoice:
         )
         assert Notification.objects.count() > before
 
-    @pytest.mark.parametrize("client_name", ["agent_client", "readonly_client"])
+    @pytest.mark.parametrize("client_name", ["owner_client"])
     def test_non_finance_roles_cannot_send(self, request, client_name, invoice):
         client = request.getfixturevalue(client_name)
         res = client.post(
@@ -173,7 +173,7 @@ class TestEmailPreview:
         admin_client.get(f"/api/v1/invoices/{invoice.pk}/email-preview/")
         assert Notification.objects.count() == before
 
-    @pytest.mark.parametrize("client_name", ["agent_client", "readonly_client"])
+    @pytest.mark.parametrize("client_name", ["owner_client"])
     def test_preview_is_finance_only(self, request, client_name, invoice):
         client = request.getfixturevalue(client_name)
         res = client.get(f"/api/v1/invoices/{invoice.pk}/email-preview/")

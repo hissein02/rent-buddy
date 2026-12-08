@@ -4,7 +4,6 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 
 from core.mixins import AuditedDestroyMixin
-from core.permissions import CanWriteManagerDelete
 from core.scoping import is_owner
 from .models import Note
 from .serializers import NoteSerializer
@@ -13,7 +12,7 @@ from .serializers import NoteSerializer
 class NoteViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Note.objects.select_related("created_by")
     serializer_class = NoteSerializer
-    permission_classes = [IsAuthenticated, CanWriteManagerDelete]
+    permission_classes = [IsAuthenticated]
     filterset_fields = ["property", "lease", "category"]
     search_fields = ["body"]
     owner_access = True

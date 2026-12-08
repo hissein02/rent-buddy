@@ -160,7 +160,7 @@ class TestConsequencesAreReported:
 
 @pytest.mark.django_db
 class TestPermissions:
-    @pytest.mark.parametrize("client_name", ["agent_client", "readonly_client"])
+    @pytest.mark.parametrize("client_name", ["owner_client"])
     def test_non_finance_roles_cannot_edit_dates(self, request, client_name, issued_invoice):
         client = request.getfixturevalue(client_name)
         res = client.patch(
@@ -170,10 +170,3 @@ class TestPermissions:
         assert res.status_code == 403
         issued_invoice.refresh_from_db()
         assert issued_invoice.due_date == date(2026, 3, 1)
-
-    def test_accountant_can_edit_dates(self, accountant_client, issued_invoice):
-        res = accountant_client.patch(
-            f"/api/v1/invoices/{issued_invoice.pk}/dates/",
-            {"due_date": "2026-03-20"}, format="json",
-        )
-        assert res.status_code == 200

@@ -42,8 +42,7 @@ Demo credentials after `seed_data`:
 | Username | Password | Role |
 |---|---|---|
 | admin | Admin1234! | Admin |
-| manager | Manager1234! | Manager |
-| accountant | Account1234! | Accountant |
+| owner | Owner1234! | Owner |
 
 ---
 
@@ -79,17 +78,12 @@ real-estate-app/
 
 ---
 
-## RBAC roles
+## Roles
 
-| Role | Read | Write (CRUD) | Finance (invoices/payments) | Admin |
-|---|---|---|---|---|
-| `read_only` | ✅ | ❌ | ❌ | ❌ |
-| `agent` | ✅ | ✅ | ❌ | ❌ |
-| `accountant` | ✅ | ✅ | ✅ | ❌ |
-| `manager` | ✅ | ✅ | ✅ | ❌ |
-| `admin` | ✅ | ✅ | ✅ | ✅ |
-
-Admin-only operations: hard delete (with full audit snapshot), allocation removal.
+| Role | Access |
+|---|---|
+| `admin` | Everything, including user accounts |
+| `owner` | Only the properties, units, tenants, leases, rent and shared notes of the owners linked to the account |
 
 ---
 

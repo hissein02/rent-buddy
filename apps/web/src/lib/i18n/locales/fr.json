@@ -17,7 +17,8 @@
     "reports": "Rapports",
     "admin": "Admin",
     "preferences": "Préférences",
-    "deposits": "Cautions"
+    "deposits": "Cautions",
+    "users": "Utilisateurs"
   },
   "common": {
     "save": "Enregistrer",
@@ -136,10 +137,7 @@
     },
     "role": {
       "admin": "Admin",
-      "manager": "Gestionnaire",
-      "accountant": "Comptable",
-      "agent": "Agent",
-      "read_only": "Lecture seule"
+      "owner": "Propriétaire"
     },
     "deposit": {
       "held": "Retenu",
@@ -233,7 +231,6 @@
     "mixed": "Mixte",
     "units": "Logements",
     "noProperties": "Aucune propriété trouvée",
-    "readOnlyNotice": "Vous avez un accès en lecture seule. Contactez un administrateur pour effectuer des modifications.",
     "deleteConfirm": "Supprimer cette propriété ?",
     "searchPlaceholder": "Rechercher des propriétés…",
     "created": "Propriété créée",
@@ -257,7 +254,6 @@
     "currency": "Devise",
     "description": "Description",
     "noUnits": "Aucun logement trouvé",
-    "readOnlyNotice": "Vous avez un accès en lecture seule. Contactez un administrateur pour effectuer des modifications.",
     "searchPlaceholder": "Rechercher des logements…",
     "tenant": "Locataire",
     "status": "Statut",
@@ -288,7 +284,6 @@
     "isCompany": "C'est une société",
     "noOwners": "Aucun propriétaire trouvé",
     "searchPlaceholder": "Rechercher des propriétaires…",
-    "readOnlyNotice": "Vous avez un accès en lecture seule. Contactez un administrateur pour effectuer des modifications.",
     "displayName": "Nom",
     "propertiesCount": "Propriétés",
     "created": "Propriétaire créé",
@@ -308,7 +303,6 @@
     "idNumber": "Numéro d'identité",
     "noTenants": "Aucun locataire trouvé",
     "searchPlaceholder": "Rechercher des locataires…",
-    "readOnlyNotice": "Vous avez un accès en lecture seule. Contactez un administrateur pour effectuer des modifications.",
     "displayName": "Nom",
     "created": "Locataire créé",
     "updated": "Locataire mis à jour",
@@ -337,7 +331,6 @@
     "dueDayOfMonth": "Jour d'échéance du mois",
     "noLeases": "Aucun bail trouvé",
     "searchPlaceholder": "Rechercher des Contrats…",
-    "readOnlyNotice": "Vous avez un accès en lecture seule. Contactez un administrateur pour effectuer des modifications.",
     "status": "Statut",
     "period": "Période",
     "activateConfirm": "Activer ce bail ?",
@@ -590,10 +583,6 @@
     "passwordMismatch": "Les mots de passe ne correspondent pas",
     "noUsers": "Aucun utilisateur trouvé",
     "searchPlaceholder": "Rechercher des utilisateurs…",
-    "deactivate": "Désactiver",
-    "activate": "Activer",
-    "deactivateConfirm": "Désactiver cet utilisateur ?",
-    "activateConfirm": "Activer cet utilisateur ?",
     "created": "Utilisateur créé",
     "updated": "Utilisateur mis à jour",
     "leavePasswordBlank": "Laisser vide pour conserver le mot de passe actuel",
@@ -601,9 +590,11 @@
     "inactiveHint": "Les utilisateurs inactifs ne peuvent pas se connecter",
     "minimumChars": "Minimum 8 caractères",
     "resetPassword": "Réinitialiser le mot de passe",
-    "deactivated": "Utilisateur désactivé",
     "passwordUpdated": "Mot de passe mis à jour",
-    "deactivateConfirm2": "Voulez-vous vraiment désactiver \"{username}\" ? Leur compte sera désactivé."
+    "manages": "Gère les biens de",
+    "managesHint": "Sans sélection, ce compte ne voit rien.",
+    "deleteConfirm": "Supprimer définitivement « {username} » ? Action irréversible. Pour bloquer temporairement la connexion, désactivez plutôt le compte.",
+    "deleted": "Compte supprimé"
   },
   "company": {
     "title": "Informations société",
@@ -921,5 +912,12 @@
     "revoke": "Retirer l'accès",
     "revokeConfirm": "Retirer l'accès de ce propriétaire ?",
     "saved": "Accès enregistré."
+  },
+  "password": {
+    "title": "Changer le mot de passe",
+    "current": "Mot de passe actuel",
+    "new": "Nouveau mot de passe",
+    "repeat": "Répéter le nouveau mot de passe",
+    "done": "Mot de passe modifié. Les autres appareils ont été déconnectés."
   }
 }

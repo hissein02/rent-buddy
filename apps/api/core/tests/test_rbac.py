@@ -27,28 +27,3 @@ class TestLoginView:
         assert resp.status_code == 200
         assert resp.data["username"] == "admin"
         assert resp.data["role"] == "admin"
-
-
-@pytest.mark.django_db
-class TestPermissions:
-    def test_admin_can_write(self, admin_user):
-        assert admin_user.can_write is True
-        assert admin_user.can_manage_finance is True
-        assert admin_user.is_admin_role is True
-
-    def test_manager_can_write(self, manager_user):
-        assert manager_user.can_write is True
-        assert manager_user.can_manage_finance is True
-        assert manager_user.is_admin_role is False
-
-    def test_accountant_can_manage_finance(self, accountant_user):
-        assert accountant_user.can_write is True
-        assert accountant_user.can_manage_finance is True
-
-    def test_agent_can_write(self, agent_user):
-        assert agent_user.can_write is True
-        assert agent_user.can_manage_finance is False
-
-    def test_readonly_cannot_write(self, readonly_user):
-        assert readonly_user.can_write is False
-        assert readonly_user.can_manage_finance is False
