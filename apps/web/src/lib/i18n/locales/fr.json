@@ -174,7 +174,8 @@
     "showPassword": "Afficher le mot de passe",
     "hidePassword": "Masquer le mot de passe",
     "show": "Afficher",
-    "hide": "Masquer"
+    "hide": "Masquer",
+    "wrongCredentials": "Identifiant ou mot de passe incorrect."
   },
   "dashboard": {
     "title": "Tableau de bord",

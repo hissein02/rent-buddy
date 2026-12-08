@@ -108,6 +108,7 @@ async function apiFetch<T = unknown>(
 				: Object.values(fields).flat().join(' ') || `HTTP ${res.status}`
 		);
 		(err as { data?: unknown }).data = errorData;
+		(err as { status?: number }).status = res.status;
 		throw err;
 	}
 

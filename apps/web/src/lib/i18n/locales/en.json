@@ -174,7 +174,8 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "show": "Show",
-    "hide": "Hide"
+    "hide": "Hide",
+    "wrongCredentials": "Incorrect username or password."
   },
   "dashboard": {
     "title": "Dashboard",

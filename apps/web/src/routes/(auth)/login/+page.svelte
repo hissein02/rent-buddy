@@ -43,7 +43,8 @@
 			goto('/schedule');
 		} catch (e) {
 			// Deliberately non-specific: never reveal whether the account exists.
-			error = e instanceof Error && e.message ? e.message : $t('login.error');
+			if ((e as { status?: number }).status === 401) error = $t('login.wrongCredentials');
+			else error = e instanceof Error && e.message ? e.message : $t('login.error');
 		} finally {
 			loading = false;
 		}
