@@ -59,7 +59,7 @@
 		}
 	},
 	"login": {
-		"appName": "RealEstate",
+		"appName": "Rent Buddy",
 		"username": "Username",
 		"password": "Password",
 		"signingIn": "Signing in…",

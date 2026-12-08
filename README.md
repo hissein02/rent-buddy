@@ -25,6 +25,7 @@ to know what has been paid, what is overdue and what is due next.
 - [Development](#development)
 - [Production](#production)
 - [Architecture](#architecture)
+- [License](#license)
 
 ## Features
 
@@ -89,8 +90,8 @@ The screenshots contain demonstration data.
 1. Clone the repository.
 
    ```bash
-   git clone https://github.com/hissein02/real-estate-app.git
-   cd real-estate-app
+   git clone https://github.com/hissein02/rent-buddy.git
+   cd rent-buddy
    ```
 
 2. Create the environment file.
@@ -177,8 +178,8 @@ and renews the HTTPS certificate.
 1. Clone the repository on the server.
 
    ```bash
-   git clone https://github.com/hissein02/real-estate-app.git
-   cd real-estate-app
+   git clone https://github.com/hissein02/rent-buddy.git
+   cd rent-buddy
    ```
 
 2. Create the environment file and fill it in.
@@ -303,3 +304,7 @@ paid. No invoice documents are produced.
 - The time zone is `Africa/Ndjamena`, set by `TIME_ZONE` in `apps/api/config/settings/base.py`.
 - The application sends no email. An admin resets forgotten passwords.
 - Deleted payments and leases are recorded in the audit log.
+
+## License
+
+Released under the [MIT License](LICENSE).
