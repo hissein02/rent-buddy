@@ -1,25 +1,14 @@
-import csv
-import io
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import F, Max, Min
-from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from billing.models import (
-    Invoice,
-    InvoiceLine,
-    InvoiceLineType,
-    InvoiceStatus,
-    Payment,
-    PaymentStatus,
-)
-from billing.services.arrears_service import get_portfolio_arrears_summary
+from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
 from billing.services.invoice_service import generate_due_invoices_for_all_active_leases
 from billing.services.rent_service import (
     delete_payment,
@@ -28,13 +17,13 @@ from billing.services.rent_service import (
     undo_payments,
     update_payment,
 )
-from tenants.models import Lease, LeaseStatus
-from tenants.services import close_ended_leases
-from core.permissions import IsAdminRole
 from core.scoping import scope_invoices, scope_leases, scope_units
 from portfolio.models import Unit
-from .services import compute_payment_schedule
+from tenants.models import Lease, LeaseStatus
+from tenants.services import close_ended_leases
+
 from .serializers import MarkPaidSerializer, RecordedPaymentSerializer
+from .services import compute_payment_schedule
 
 
 def _sync_rent_due(user):
@@ -90,17 +79,14 @@ def _scheduled_years(rent, user, current: int) -> tuple[int, int]:
 
 def _rent_records(user):
     return scope_invoices(
-        Invoice.objects.exclude(status=InvoiceStatus.VOID)
-        .filter(pk__in=InvoiceLine.objects.filter(
-            line_type=InvoiceLineType.RENT).values("invoice_id")),
-        user,
+        Invoice.objects.exclude(status=InvoiceStatus.VOID), user
     ).select_related("lease__tenant", "lease__unit__building")
 
 
 class YearlyRentView(APIView):
     """Rent due in one calendar year, month by month, and how much of it came in."""
     permission_classes = [IsAuthenticated]
-    owner_access = True
+    standard_access = True
 
     def get(self, request):
         current = date.today().year
@@ -132,7 +118,7 @@ class YearlyRentView(APIView):
 class DashboardKPIView(APIView):
     """Collected this month, what is overdue, and occupancy."""
     permission_classes = [IsAuthenticated]
-    owner_access = True
+    standard_access = True
 
     def get(self, request):
         user = request.user
@@ -200,7 +186,7 @@ class DashboardKPIView(APIView):
 class MarkPaidView(APIView):
     """Record rent received, by rent record or by lease + period start."""
     permission_classes = [IsAuthenticated]
-    owner_access = True
+    standard_access = True
 
     def post(self, request):
         serializer = MarkPaidSerializer(data=request.data)
@@ -226,7 +212,7 @@ class MarkPaidView(APIView):
 
 class UndoPaymentView(APIView):
     permission_classes = [IsAuthenticated]
-    owner_access = True
+    standard_access = True
 
     def post(self, request):
         invoice = get_object_or_404(
@@ -237,139 +223,10 @@ class UndoPaymentView(APIView):
         return Response({"invoice_id": invoice.pk})
 
 
-class ArrearsReportView(APIView):
-    """Detailed arrears report."""
-    permission_classes = [IsAuthenticated, IsAdminRole]
-
-    def get(self, request):
-        summary = get_portfolio_arrears_summary()
-        summary["total_overdue_amount"] = str(summary["total_overdue_amount"])
-        summary["as_of_date"] = str(summary["as_of_date"])
-
-        today = date.today()
-        overdue_invoices = (
-            Invoice.objects.filter(due_date__lt=today)
-            .exclude(status__in=[InvoiceStatus.PAID, InvoiceStatus.VOID])
-            .select_related("lease__tenant", "lease__unit__building")
-            .order_by("due_date")
-        )
-
-        items = []
-        for inv in overdue_invoices:
-            items.append({
-                "invoice_number": inv.invoice_number,
-                "tenant": inv.lease.tenant.display_name,
-                "unit": str(inv.lease.unit),
-                "due_date": str(inv.due_date),
-                "days_overdue": (today - inv.due_date).days,
-                "total_amount": str(inv.total_amount),
-                "paid_amount": str(inv.paid_amount),
-                "balance": str(inv.balance),
-                "currency": inv.currency,
-            })
-
-        return Response({**summary, "items": items})
-
-
-# ── Exports ──────────────────────────────────────────────────
-EXPORT_ROW_CAP = 10000
-
-
-def _csv_response(headers, rows, filename):
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow(headers)
-    writer.writerows(rows)
-    # BOM so Excel opens accented text correctly instead of mojibake.
-    response = HttpResponse("\ufeff" + output.getvalue(), content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="{filename}.csv"'
-    return response
-
-
-def _xlsx_response(headers, rows, filename, sheet_title):
-    from openpyxl import Workbook
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
-
-    wb = Workbook()
-    ws = wb.active
-    ws.title = sheet_title
-    ws.append(headers)
-
-    head_font = Font(bold=True, color="FFFFFF")
-    head_fill = PatternFill("solid", fgColor="2D5A73")   # brand primary-600
-    for cell in ws[1]:
-        cell.font = head_font
-        cell.fill = head_fill
-        cell.alignment = Alignment(vertical="center")
-
-    for row in rows:
-        ws.append(row)
-
-    for i, header in enumerate(headers, start=1):
-        longest = max([len(str(header))] + [len(str(r[i - 1])) for r in rows] or [0])
-        ws.column_dimensions[get_column_letter(i)].width = min(max(longest + 2, 10), 42)
-
-    ws.freeze_panes = "A2"          # headers stay visible while scrolling
-    ws.auto_filter.ref = ws.dimensions
-
-    buffer = io.BytesIO()
-    wb.save(buffer)
-    response = HttpResponse(
-        buffer.getvalue(),
-        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-    response["Content-Disposition"] = f'attachment; filename="{filename}.xlsx"'
-    return response
-
-
-def _export(request, headers, rows, filename, sheet_title):
-    """Serve the same rows as CSV or XLSX, chosen with ?fmt=."""
-    if request.query_params.get("fmt", "csv").lower() in ("xlsx", "excel"):
-        return _xlsx_response(headers, rows, filename, sheet_title)
-    return _csv_response(headers, rows, filename)
-
-
-class InvoicesCsvExportView(APIView):
-    """Export invoices as CSV or Excel."""
-    permission_classes = [IsAuthenticated, IsAdminRole]
-
-    def get(self, request):
-        invoices = (
-            Invoice.objects.select_related("lease__tenant", "lease__unit__building")
-            .exclude(status=InvoiceStatus.VOID)
-            .order_by("-due_date")[:EXPORT_ROW_CAP]
-        )
-        headers = [
-            "Invoice Number", "Tenant", "Unit", "Property",
-            "Invoice Date", "Period Start", "Period End", "Due Date",
-            "Total Amount", "Paid Amount", "Balance", "Status", "Currency",
-        ]
-        rows = [
-            [
-                inv.invoice_number,
-                inv.lease.tenant.display_name,
-                inv.lease.unit.name,
-                inv.lease.unit.building.name,
-                inv.invoice_date or inv.created_at.date(),
-                inv.period_start,
-                inv.period_end,
-                inv.due_date,
-                inv.total_amount,
-                inv.paid_amount,
-                inv.balance,
-                inv.status,
-                inv.currency,
-            ]
-            for inv in invoices
-        ]
-        return _export(request, headers, rows, "invoices", "Factures")
-
-
 class PaymentScheduleView(APIView):
     """Rent-roll style payment schedule across all active leases."""
     permission_classes = [IsAuthenticated]
-    owner_access = True
+    standard_access = True
 
     def get(self, request):
         months_ahead = int(request.query_params.get("months", 6))
@@ -387,37 +244,6 @@ class PaymentScheduleView(APIView):
         return Response(schedule)
 
 
-class PaymentsCsvExportView(APIView):
-    """Export payments as CSV or Excel."""
-    permission_classes = [IsAuthenticated, IsAdminRole]
-
-    def get(self, request):
-        payments = (
-            Payment.objects.select_related("lease__tenant", "lease__unit")
-            .exclude(status=PaymentStatus.VOID)
-            .order_by("-payment_date")[:EXPORT_ROW_CAP]
-        )
-        headers = [
-            "ID", "Tenant", "Unit", "Amount", "Currency",
-            "Payment Date", "Method", "Reference", "Notes",
-        ]
-        rows = [
-            [
-                p.pk,
-                p.lease.tenant.display_name,
-                p.lease.unit.name,
-                p.amount,
-                p.currency,
-                p.payment_date,
-                p.payment_method,
-                p.reference,
-                p.notes,
-            ]
-            for p in payments
-        ]
-        return _export(request, headers, rows, "payments", "Paiements")
-
-
 class RecordedPaymentViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
@@ -431,7 +257,7 @@ class RecordedPaymentViewSet(
     """
     serializer_class = RecordedPaymentSerializer
     permission_classes = [IsAuthenticated]
-    owner_access = True
+    standard_access = True
     search_fields = [
         "lease__tenant__first_name", "lease__tenant__last_name", "lease__tenant__company_name",
         "lease__unit__name", "lease__unit__building__name",

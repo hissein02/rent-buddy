@@ -7,7 +7,7 @@ API = "/api/v1"
 
 
 def test_an_owner_account_with_nothing_assigned_can_sign_in_and_use_the_app():
-    get_user_model().objects.create_user(username="new", password="newpassword", role="owner")
+    get_user_model().objects.create_user(username="new", password="newpassword", role="standard")
     client = APIClient()
     login = client.post(f"{API}/auth/login/", {"username": "new", "password": "newpassword"})
     assert login.status_code == 200

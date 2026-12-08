@@ -1,4 +1,4 @@
-"""Two roles. Admins can do everything. Owner accounts are refused by default
+"""Two roles. Admins can do everything. Standard accounts are refused by default
 (core.authentication) and, where let in, filtered to their records
 (core.scoping), so the only question left for a permission is "admin or not".
 """

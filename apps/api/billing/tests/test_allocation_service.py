@@ -26,7 +26,6 @@ class TestAllocate:
             currency="XAF",
             payment_date=date.today(),
             payment_method="cash",
-            reference="",
             notes="",
             actor=actor,
         )

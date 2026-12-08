@@ -1,4 +1,4 @@
-"""One-click rent tracking. Invoices stay behind the scenes as "rent due" records."""
+"""One-click rent tracking: record, correct, undo and delete rent payments."""
 from datetime import date
 from decimal import Decimal
 
@@ -12,7 +12,7 @@ from billing.services.allocation_service import (
     allocate,
     remove_allocation,
 )
-from billing.services.invoice_service import generate_invoice, generate_stub_invoice
+from billing.services.invoice_service import generate_invoice
 from billing.services.payment_service import hard_delete_payment, post_payment, void_payment
 from tenants.models import Lease
 
@@ -26,13 +26,12 @@ def get_or_create_rent_due(lease: Lease, period_start: date, actor) -> Invoice:
     from reports.services import _iter_billing_periods
 
     periods = list(_iter_billing_periods(lease, lease.start_date.replace(day=1), period_start))
-    if period_start not in [start for start, _end, _stub in periods]:
+    if period_start not in [start for start, _end in periods]:
         raise ValueError("That date is not the start of a rent period for this lease.")
 
     with transaction.atomic():
-        for start, _end, is_stub in periods:
-            invoice = generate_stub_invoice(lease, actor) if is_stub else None
-            invoice = invoice or generate_invoice(lease, start, actor)
+        for start, _end in periods:
+            invoice = generate_invoice(lease, start, actor)
             if invoice is None:
                 raise ValueError("Only active leases can have new rent periods.")
             if start == period_start:
@@ -54,7 +53,7 @@ def mark_paid(invoice: Invoice, actor, payment_date: date, payment_method: str,
         payment = post_payment(
             lease=invoice.lease, amount=amount, currency=invoice.currency,
             payment_date=payment_date, payment_method=payment_method,
-            reference="", notes="", actor=actor,
+            notes="", actor=actor,
         )
         allocate(payment, invoice, amount, actor)
     return payment

@@ -27,8 +27,8 @@
 			{ key: 'first_name', label: $t('users.firstName'), half: true },
 			{ key: 'last_name', label: $t('users.lastName'), half: true },
 			{ key: 'email', label: $t('common.email'), type: 'email' },
-			...(self ? [] : [{ key: 'role', label: $t('users.role'), type: 'select', options: (['owner', 'admin'] as const).map((r) => ({ value: r, label: $t(`status.role.${r}`) })) } as Field]),
-			{ key: 'owner_ids', label: $t('users.manages'), type: 'checklist', hint: $t('users.managesHint'), show: (v) => v.role === 'owner',
+			...(self ? [] : [{ key: 'role', label: $t('users.role'), type: 'select', options: (['standard', 'admin'] as const).map((r) => ({ value: r, label: $t(`status.role.${r}`) })) } as Field]),
+			{ key: 'owner_ids', label: $t('users.manages'), type: 'checklist', hint: $t('users.managesHint'), show: (v) => v.role === 'standard',
 				options: owners.map((o) => {
 					const taken = !!o.account_username && o.account_username !== user?.username;
 					return { value: o.id, label: taken ? `${o.display_name} (${o.account_username})` : o.display_name, disabled: taken };
@@ -39,7 +39,7 @@
 		];
 	}
 
-	const payload = (v: Values) => ({ ...v, owner_ids: v.role === 'owner' ? v.owner_ids : [] }) as unknown as UserCreatePayload;
+	const payload = (v: Values) => ({ ...v, owner_ids: v.role === 'standard' ? v.owner_ids : [] }) as unknown as UserCreatePayload;
 
 	const columns = $derived<Column<User>[]>([
 		{ id: 'username', header: $t('users.username'), value: (u) => u.username },
@@ -61,7 +61,7 @@
 	load={(params) => api.users.list(params.toString())}
 	createLabel={$t('users.addUser')}
 	createFields={fields(null)}
-	blank={() => ({ username: '', first_name: '', last_name: '', email: '', role: 'owner', owner_ids: [], password: '' })}
+	blank={() => ({ username: '', first_name: '', last_name: '', email: '', role: 'standard', owner_ids: [], password: '' })}
 	create={async (v) => { await api.users.create(payload(v)); await loadOwners(); }}
 	editTitle={(u) => u.username}
 	editFields={fields}

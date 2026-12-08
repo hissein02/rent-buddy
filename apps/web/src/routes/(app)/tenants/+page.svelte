@@ -13,7 +13,7 @@
 		{ key: 'company_name', label: $t('tenants.companyName'), required: true, show: (v) => v.is_company },
 		{ key: 'first_name', label: $t('tenants.firstName'), half: true, show: (v) => !v.is_company },
 		{ key: 'last_name', label: $t('tenants.lastName'), half: true, show: (v) => !v.is_company },
-		{ key: 'email', label: $t('common.email'), type: 'email', required: true },
+		{ key: 'email', label: $t('common.email'), type: 'email' },
 		{ key: 'phone', label: $t('common.phone'), type: 'tel' },
 		{ key: 'id_number', label: $t('tenants.idNumber') },
 		{ key: 'address', label: $t('common.address'), type: 'textarea' },
@@ -25,7 +25,7 @@
 		{ id: 'email', header: $t('common.email'), value: (x) => x.email || '–' },
 		{ id: 'phone', header: $t('common.phone'), value: (x) => x.phone || '–' }
 	]);
-	const compact = $derived<Compact<Tenant>>({ title: (x) => x.display_name, subtitle: (x) => x.phone || x.email });
+	const compact = $derived<Compact<Tenant>>({ title: (x) => x.display_name, subtitle: (x) => x.phone || x.email || '–' });
 </script>
 
 <ResourcePage

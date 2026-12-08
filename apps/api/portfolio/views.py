@@ -10,14 +10,12 @@ from core.mixins import AuditedDestroyMixin
 from core.models import Role
 from core.permissions import IsAdminRole
 from core.sessions import end_sessions
-from core.scoping import scope_owners, scope_properties, scope_units
-from .filters import PropertyFilter, UnitFilter
+from core.scoping import is_standard, scope_owners, scope_properties, scope_units
 from .models import Owner, Property, Unit
 from .serializers import (
     OwnerAccessSerializer,
     OwnerSerializer,
     PropertySerializer,
-    PropertyDetailSerializer,
     UnitSerializer,
 )
 
@@ -29,16 +27,21 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     search_fields = ["first_name", "last_name", "company_name", "email", "phone"]
     ordering_fields = ["last_name", "company_name", "created_at"]
     ordering = ["last_name"]
-    owner_access = True
+    standard_access = True
 
     def get_queryset(self):
         return scope_owners(super().get_queryset().select_related("account"), self.request.user)
 
     def get_permissions(self):
-        # Owner accounts may edit their own details, not add or remove owners.
-        if self.action in ("create", "destroy"):
+        # Anyone may add or edit an owner; removing one is for admins.
+        if self.action == "destroy":
             return [*super().get_permissions(), IsAdminRole()]
         return super().get_permissions()
+
+    def perform_create(self, serializer):
+        # Otherwise a standard account would lose sight of what it just added.
+        user = self.request.user
+        serializer.save(account=user if is_standard(user) else None)
 
     @action(
         detail=True,
@@ -65,9 +68,9 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
             serializer.is_valid(raise_exception=True)
             username = serializer.validated_data["username"]
             account = User.objects.filter(username=username).first()
-            if account and account.role != Role.OWNER:
+            if account and account.role != Role.STANDARD:
                 raise ValidationError({"username": "This username belongs to a staff account."})
-            account = account or User(username=username, role=Role.OWNER)
+            account = account or User(username=username, role=Role.STANDARD)
             account.is_active = True
             account.set_password(serializer.validated_data["password"])
             account.save()
@@ -80,38 +83,25 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
 
 class PropertyViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Property.objects.select_related("owner").all()
+    serializer_class = PropertySerializer
     permission_classes = [IsAuthenticated]
-    filterset_class = PropertyFilter
     search_fields = ["name", "address_line1", "city"]
     ordering_fields = ["name", "city", "created_at"]
     ordering = ["name"]
-    owner_access = True
+    standard_access = True
 
     def get_queryset(self):
         return scope_properties(super().get_queryset(), self.request.user)
-
-    def get_serializer_class(self):
-        if self.action == "retrieve":
-            return PropertyDetailSerializer
-        return PropertySerializer
-
-    @action(detail=True, methods=["get"], url_path="units")
-    def units(self, request, pk=None):
-        prop = self.get_object()
-        units = prop.units.filter(is_active=True)
-        serializer = UnitSerializer(units, many=True)
-        return Response(serializer.data)
 
 
 class UnitViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Unit.objects.select_related("building", "building__owner").all()
     serializer_class = UnitSerializer
     permission_classes = [IsAuthenticated]
-    filterset_class = UnitFilter
     search_fields = ["name", "building__name"]
     ordering_fields = ["name", "building__name", "created_at"]
     ordering = ["building__name", "name"]
-    owner_access = True
+    standard_access = True
 
     def get_queryset(self):
         return scope_units(super().get_queryset(), self.request.user)

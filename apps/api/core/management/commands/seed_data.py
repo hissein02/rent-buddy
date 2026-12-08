@@ -23,17 +23,13 @@ class Command(BaseCommand):
         if options["flush"]:
             self.stdout.write("Flushing data...")
             from billing.models import Allocation, Payment, Invoice
-            from deposits.models import DepositTransaction
             from tenants.models import Lease, Tenant
             from portfolio.models import Unit, Property, Owner
             from audit.models import AuditLog
-            from notifications.models import Notification
 
             Allocation.objects.all().delete()
-            DepositTransaction.objects.all().delete()
             Payment.objects.all().delete()
             Invoice.objects.all().delete()
-            Notification.objects.all().delete()
             AuditLog.objects.all().delete()
             Lease.objects.all().delete()
             Tenant.objects.all().delete()
@@ -48,8 +44,8 @@ class Command(BaseCommand):
 
     def _seed(self):
         from portfolio.models import Owner, Property, Unit
-        from tenants.models import Tenant, Lease, LeaseStatus, Currency, BillingCycleAnchor
-        from billing.services.invoice_service import generate_invoice, generate_deposit_invoice
+        from tenants.models import Tenant, Lease, LeaseStatus, Currency
+        from billing.services.invoice_service import generate_invoice
         from dateutil.relativedelta import relativedelta
 
         # ------------------------------------------------------------------ #
@@ -94,14 +90,14 @@ class Command(BaseCommand):
         )
 
         relative, created = User.objects.get_or_create(
-            username="owner", defaults={"role": "owner", "first_name": "Jean-Pierre"}
+            username="standard", defaults={"role": "standard", "first_name": "Jean-Pierre"}
         )
         if created:
-            relative.set_password("Owner1234!")
+            relative.set_password("Standard1234!")
             relative.save()
             owner1.account = relative
             owner1.save(update_fields=["account"])
-            self.stdout.write("Created owner user: owner / Owner1234!")
+            self.stdout.write("Created standard user: standard / Standard1234!")
 
         # ------------------------------------------------------------------ #
         # Properties                                                            #
@@ -193,7 +189,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Ensured {len(tenants)} tenants exist.")
 
         # ------------------------------------------------------------------ #
-        # Leases + Invoices                                                     #
+        # Leases + rent due                                                     #
         # ------------------------------------------------------------------ #
         rent_amounts = [85000, 75000, 90000, 80000, 250000]
         today = date.today()
@@ -213,17 +209,11 @@ class Command(BaseCommand):
                 rent_unit_price=Decimal(str(rent)),
                 currency=Currency.XAF,
                 billing_interval_months=1,
-                billing_cycle_anchor=BillingCycleAnchor.MONTH_START,
-                prorate_first_period=False,
-                deposit_amount=Decimal(str(rent)),
                 created_by=actor,
             )
             self.stdout.write(f"Created lease for {tenant.display_name} in {unit}")
 
-            # Deposit invoice
-            generate_deposit_invoice(lease, actor)
-
-            # 3 months of rent invoices
+            # 3 months of rent due
             for m in range(3):
                 period_start = start + relativedelta(months=m)
                 generate_invoice(lease, period_start, actor)

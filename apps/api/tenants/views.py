@@ -7,12 +7,11 @@ from rest_framework.response import Response
 
 from core.mixins import AuditedDestroyMixin
 from core.permissions import IsAdminRole
-from core.scoping import is_owner, scope_leases, scope_tenants
-from .filters import TenantFilter, LeaseFilter
+from core.scoping import is_standard, scope_leases, scope_tenants
+from .filters import LeaseFilter
 from .models import Tenant, Lease
 from .serializers import (
     LeaseForceDeleteSerializer,
-    LeaseRenewSerializer,
     LeaseSerializer,
     LeaseTerminateSerializer,
     TenantSerializer,
@@ -22,7 +21,6 @@ from .services import (
     reopen_if_extended,
     force_delete_lease,
     get_lease_deletion_plan,
-    renew_lease,
     terminate_lease,
 )
 
@@ -31,11 +29,10 @@ class TenantViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Tenant.objects.all()
     serializer_class = TenantSerializer
     permission_classes = [IsAuthenticated]
-    filterset_class = TenantFilter
     search_fields = ["first_name", "last_name", "company_name", "email", "phone"]
     ordering_fields = ["last_name", "company_name", "created_at"]
     ordering = ["last_name"]
-    owner_access = True
+    standard_access = True
 
     def get_queryset(self):
         return scope_tenants(super().get_queryset(), self.request.user)
@@ -43,7 +40,7 @@ class TenantViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     def check_object_permissions(self, request, obj):
         super().check_object_permissions(request, obj)
         # A tenant who also rents from someone else is read-only for an owner.
-        if is_owner(request.user) and request.method not in SAFE_METHODS:
+        if is_standard(request.user) and request.method not in SAFE_METHODS:
             if obj.leases.exclude(unit__building__owner__account=request.user).exists():
                 raise PermissionDenied("This tenant also rents from another owner.")
 
@@ -56,7 +53,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     search_fields = ["tenant__first_name", "tenant__last_name", "tenant__company_name", "unit__name"]
     ordering_fields = ["start_date", "end_date", "rent_unit_price", "created_at"]
     ordering = ["-created_at"]
-    owner_access = True
+    standard_access = True
 
     def get_queryset(self):
         return scope_leases(super().get_queryset(), self.request.user)
@@ -125,24 +122,3 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
             lease, actor=request.user, reason=serializer.validated_data.get("reason", "")
         )
         return Response(plan, status=status.HTTP_200_OK)
-
-    @action(
-        detail=True,
-        methods=["post"],
-        url_path="renew",
-        permission_classes=[IsAuthenticated],
-    )
-    def renew(self, request, pk=None):
-        lease = self.get_object()
-        serializer = LeaseRenewSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        new_lease = renew_lease(
-            lease,
-            new_end_date=serializer.validated_data.get("new_end_date"),
-            new_rent_unit_price=serializer.validated_data.get("new_rent_unit_price"),
-            actor=request.user,
-        )
-        return Response(
-            LeaseSerializer(new_lease, context={"request": request}).data,
-            status=status.HTTP_201_CREATED,
-        )

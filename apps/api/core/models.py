@@ -4,8 +4,8 @@ from django.db import models
 
 class Role(models.TextChoices):
     ADMIN = "admin", "Admin"
-    # Manages only the properties of the owner records linked to the account.
-    OWNER = "owner", "Property Owner"
+    # Reaches only the properties of the owners (portfolio.Owner) linked to the account.
+    STANDARD = "standard", "Standard"
 
 
 class Language(models.TextChoices):
@@ -50,7 +50,7 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
-        default=Role.OWNER,
+        default=Role.STANDARD,
     )
     # Interface preferences, so they follow the account across devices.
     # A blank language means "whatever the sign-in page was set to".

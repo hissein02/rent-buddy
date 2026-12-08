@@ -24,7 +24,7 @@ def make(username, role, password="startpassword"):
     return User.objects.create_user(username=username, password=password, role=role)
 
 
-@pytest.mark.parametrize("role", ["admin", "owner"])
+@pytest.mark.parametrize("role", ["admin", "standard"])
 def test_every_role_can_change_its_own_password(role):
     make("me", role)
     here, elsewhere = login("me", "startpassword"), login("me", "startpassword")
@@ -48,14 +48,14 @@ def test_every_role_can_change_its_own_password(role):
     {"old_password": "startpassword", "new_password": "short"},
 ])
 def test_own_password_change_is_checked(body):
-    make("me", "owner")
+    make("me", "standard")
     assert login("me", "startpassword").post(f"{API}/auth/change-password/", body).status_code == 400
     assert login("me", "startpassword").login_status == 200
 
 
 def test_admin_reset_ends_the_other_persons_sessions():
     make("boss", "admin")
-    target = make("them", "owner")
+    target = make("them", "standard")
     theirs = login("them", "startpassword")
     url = f"{API}/users/{target.pk}/set-password/"
     assert login("boss", "startpassword").post(url, {"new_password": "resetpassword"}).status_code == 200
@@ -65,10 +65,10 @@ def test_admin_reset_ends_the_other_persons_sessions():
     assert login("them", "resetpassword").login_status == 200
 
 
-@pytest.mark.parametrize("role", ["owner"])
+@pytest.mark.parametrize("role", ["standard"])
 def test_only_admins_manage_users(role):
     make("me", role)
-    other = make("them", "owner")
+    other = make("them", "standard")
     me = login("me", "startpassword")
     assert me.get(f"{API}/users/").status_code == 403
     assert me.post(f"{API}/users/{other.pk}/set-password/", {"new_password": "hijackedpass"}).status_code == 403
@@ -81,7 +81,7 @@ def test_admin_creates_an_owner_login_linked_to_owner_records():
     admin = login("boss", "startpassword")
     created = admin.post(
         f"{API}/users/",
-        {"username": "aunt", "password": "auntpassword", "role": "owner", "owner_ids": [mine.pk]},
+        {"username": "aunt", "password": "auntpassword", "role": "standard", "owner_ids": [mine.pk]},
         format="json",
     )
     assert created.status_code == 201, created.data
@@ -90,7 +90,7 @@ def test_admin_creates_an_owner_login_linked_to_owner_records():
     # A record already linked cannot be silently taken over.
     taken = admin.post(
         f"{API}/users/",
-        {"username": "uncle", "password": "unclepassword", "role": "owner", "owner_ids": [mine.pk]},
+        {"username": "uncle", "password": "unclepassword", "role": "standard", "owner_ids": [mine.pk]},
         format="json",
     )
     assert taken.status_code == 400
@@ -118,7 +118,7 @@ def test_a_superuser_made_on_the_command_line_is_an_admin():
 
 def test_admin_deletes_an_account_that_never_recorded_anything():
     make("boss", "admin")
-    target = make("them", "owner")
+    target = make("them", "standard")
     record = Owner.objects.create(last_name="Theirs", account=target)
     theirs = login("them", "startpassword")
     assert login("boss", "startpassword").delete(f"{API}/users/{target.pk}/").status_code == 204
@@ -151,7 +151,7 @@ def test_deleting_an_account_with_history_keeps_the_history():
 
 def test_who_cannot_be_deleted():
     boss = make("boss", "admin")
-    other = make("them", "owner")
+    other = make("them", "standard")
     assert login("boss", "startpassword").delete(f"{API}/users/{boss.pk}/").status_code == 400
     assert login("them", "startpassword").delete(f"{API}/users/{boss.pk}/").status_code == 403
     assert User.objects.filter(pk__in=[boss.pk, other.pk]).count() == 2
@@ -164,4 +164,4 @@ def test_there_are_only_two_roles():
         response = admin.post(f"{API}/users/", {"username": role, "password": "longpassword", "role": role})
         assert response.status_code == 400, role
     created = admin.post(f"{API}/users/", {"username": "plain", "password": "longpassword"})
-    assert created.data["role"] == "owner"
+    assert created.data["role"] == "standard"

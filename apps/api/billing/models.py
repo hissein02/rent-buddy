@@ -1,27 +1,18 @@
+"""Rent due (Invoice), money received (Payment) and which pays what (Allocation)."""
 from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.utils import timezone
 
 from tenants.models import Currency
 
 
 class InvoiceStatus(models.TextChoices):
-    DRAFT = "draft", "Draft"
-    ISSUED = "issued", "Issued"
-    PARTIALLY_PAID = "partially_paid", "Partially Paid"
+    ISSUED = "issued", "Due"
+    PARTIALLY_PAID = "partially_paid", "Partly paid"
     PAID = "paid", "Paid"
-    VOID = "void", "Void"
-
-
-class InvoiceLineType(models.TextChoices):
-    RENT = "rent", "Rent"
-    DEPOSIT = "deposit", "Deposit"
-    LATE_FEE = "late_fee", "Late Fee"
-    ADJUSTMENT = "adjustment", "Adjustment"
-    OTHER = "other", "Other"
+    VOID = "void", "Cancelled"
 
 
 class PaymentStatus(models.TextChoices):
@@ -38,12 +29,9 @@ class PaymentMethod(models.TextChoices):
 
 
 class Invoice(models.Model):
-    lease = models.ForeignKey(
-        "tenants.Lease",
-        on_delete=models.PROTECT,
-        related_name="invoices",
-    )
-    invoice_number = models.CharField(max_length=50, unique=True)
+    """The rent due for one period of a lease. No document is ever produced."""
+
+    lease = models.ForeignKey("tenants.Lease", on_delete=models.PROTECT, related_name="invoices")
     period_start = models.DateField()
     period_end = models.DateField()
     due_date = models.DateField()
@@ -51,34 +39,16 @@ class Invoice(models.Model):
     total_amount = models.DecimalField(max_digits=14, decimal_places=2)
     paid_amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0"))
     status = models.CharField(
-        max_length=20,
-        choices=InvoiceStatus.choices,
-        default=InvoiceStatus.ISSUED,
-    )
-    invoice_date = models.DateField(null=True, blank=True)
-    is_prorated = models.BooleanField(default=False)
-    proration_details = models.JSONField(null=True, blank=True)
-    notes = models.TextField(blank=True)
-    pdf_overrides = models.JSONField(
-        null=True,
-        blank=True,
-        default=None,
-        help_text="Per-invoice PDF display overrides (signatory, RCCM, NIF, bank display). "
-                  "When set, these take precedence over company-level defaults.",
+        max_length=20, choices=InvoiceStatus.choices, default=InvoiceStatus.ISSUED
     )
     void_reason = models.TextField(blank=True)
     voided_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="voided_invoices",
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="voided_invoices",
     )
     voided_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="created_invoices",
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_invoices"
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -86,11 +56,7 @@ class Invoice(models.Model):
     class Meta:
         ordering = ["-due_date", "-created_at"]
         indexes = [
-            # Arrears / overdue sweeps: filter on due_date, then narrow by status.
             models.Index(fields=["due_date", "status"]),
-            # Status-first filters from the invoice list UI and dashboard KPIs.
-            models.Index(fields=["status", "due_date"]),
-            # Idempotency lookup in generate_invoice().
             models.Index(fields=["lease", "period_start"]),
         ]
 
@@ -98,35 +64,8 @@ class Invoice(models.Model):
     def balance(self):
         return self.total_amount - self.paid_amount
 
-    @property
-    def is_overdue(self):
-        return (
-            self.status not in (InvoiceStatus.PAID, InvoiceStatus.VOID)
-            and self.due_date < timezone.now().date()
-            and self.balance > 0
-        )
-
     def __str__(self):
-        return f"Invoice {self.invoice_number}"
-
-
-class InvoiceLine(models.Model):
-    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="lines")
-    line_type = models.CharField(max_length=20, choices=InvoiceLineType.choices)
-    description = models.CharField(max_length=500)
-    quantity = models.DecimalField(max_digits=8, decimal_places=3, default=Decimal("1"))
-    unit_price = models.DecimalField(max_digits=14, decimal_places=2)
-    amount = models.DecimalField(max_digits=14, decimal_places=2)
-
-    class Meta:
-        ordering = ["pk"]
-
-    def save(self, *args, **kwargs):
-        self.amount = (self.quantity * self.unit_price).quantize(Decimal("0.01"))
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f"{self.line_type}: {self.description}"
+        return f"Rent of {self.period_start} for lease #{self.lease_id}"
 
 
 class Payment(models.Model):
@@ -147,7 +86,6 @@ class Payment(models.Model):
         choices=PaymentMethod.choices,
         default=PaymentMethod.CASH,
     )
-    reference = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True)
     status = models.CharField(
         max_length=20,
@@ -226,32 +164,3 @@ class Allocation(models.Model):
             f"Allocation {self.amount} from Payment#{self.payment_id} "
             f"to Invoice#{self.invoice_id}"
         )
-
-
-class Attachment(models.Model):
-    payment = models.ForeignKey(
-        Payment,
-        null=True,
-        blank=True,
-        on_delete=models.CASCADE,
-        related_name="attachments",
-    )
-    invoice = models.ForeignKey(
-        Invoice,
-        null=True,
-        blank=True,
-        on_delete=models.CASCADE,
-        related_name="attachments",
-    )
-    file = models.FileField(upload_to="attachments/%Y/%m/")
-    filename = models.CharField(max_length=255)
-    content_type = models.CharField(max_length=100, blank=True)
-    uploaded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="uploaded_attachments",
-    )
-    uploaded_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return self.filename

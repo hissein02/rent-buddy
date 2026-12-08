@@ -1,7 +1,7 @@
 import pytest
 from django.urls import reverse
 
-from portfolio.tests.factories import OwnerFactory, PropertyFactory, UnitFactory
+from portfolio.tests.factories import OwnerFactory, PropertyFactory
 
 
 @pytest.mark.django_db
@@ -24,12 +24,9 @@ class TestOwnerViewSet:
         assert resp.status_code == 201
         assert resp.data["last_name"] == "Dupont"
 
-    def test_owner_account_cannot_create(self, owner_client):
-        resp = owner_client.post(
-            reverse("owner-list"),
-            {"first_name": "Jean", "last_name": "Dupont"},
-        )
-        assert resp.status_code == 403
+    def test_standard_account_can_create(self, standard_client):
+        resp = standard_client.post(reverse("owner-list"), {"last_name": "Dupont"})
+        assert resp.status_code == 201
 
 
 @pytest.mark.django_db
@@ -39,28 +36,3 @@ class TestPropertyViewSet:
         resp = admin_client.get(reverse("property-list"))
         assert resp.status_code == 200
         assert resp.data["count"] == 2
-
-    def test_detail_includes_units(self, admin_client):
-        prop = PropertyFactory()
-        UnitFactory.create_batch(3, building=prop)
-        resp = admin_client.get(reverse("property-detail", args=[prop.pk]))
-        assert resp.status_code == 200
-        assert len(resp.data["units"]) == 3
-
-    def test_filter_by_city(self, admin_client):
-        PropertyFactory(city="Ndjamena")
-        PropertyFactory(city="Moundou")
-        resp = admin_client.get(reverse("property-list") + "?city=Ndjamena")
-        assert resp.status_code == 200
-        assert resp.data["count"] == 1
-
-
-@pytest.mark.django_db
-class TestUnitViewSet:
-    def test_filter_by_property(self, admin_client):
-        prop = PropertyFactory()
-        UnitFactory.create_batch(3, building=prop)
-        UnitFactory.create_batch(2)  # different property
-        resp = admin_client.get(reverse("unit-list") + f"?building={prop.pk}")
-        assert resp.status_code == 200
-        assert resp.data["count"] == 3

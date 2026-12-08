@@ -86,13 +86,13 @@ def test_nothing_is_owed_for_periods_after_termination(client):
 @pytest.mark.django_db(transaction=True)
 def test_two_page_loads_at_once_do_not_bill_a_month_twice(monkeypatch):
     lease = make_lease()
-    real = invoice_service._next_invoice_number
+    real = invoice_service.following_period_start
 
-    def slow():
+    def slow(*args):
         time.sleep(0.3)  # widen the gap between "is it there?" and "create it"
-        return real()
+        return real(*args)
 
-    monkeypatch.setattr(invoice_service, "_next_invoice_number", slow)
+    monkeypatch.setattr(invoice_service, "following_period_start", slow)
 
     def run():
         try:
@@ -149,9 +149,7 @@ def test_repeated_wrong_passwords_are_slowed_down(db):
 
 
 def test_month_end_leases_keep_their_day(client):
-    from tenants.models import BillingCycleAnchor
-
-    lease = make_lease(start_date=date(2025, 1, 31), billing_cycle_anchor=BillingCycleAnchor.LEASE_START)
+    lease = make_lease(start_date=date(2025, 1, 31))
     client.get(f"{API}/reports/dashboard/")
     starts = list(
         Invoice.objects.filter(lease=lease).order_by("period_start")

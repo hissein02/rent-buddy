@@ -5,7 +5,7 @@ from .models import Owner, Property, Unit
 
 
 class OwnerSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
-    owner_hidden_fields = ("notes",)
+    hidden_from_standard = ("notes",)
 
     display_name = serializers.ReadOnlyField()
     account_username = serializers.CharField(source="account.username", read_only=True, default=None)
@@ -59,19 +59,3 @@ class UnitSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "is_occupied", "created_at", "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
-
-
-class UnitNestedSerializer(serializers.ModelSerializer):
-    """Lightweight nested serializer used inside PropertyDetailSerializer."""
-    is_occupied = serializers.ReadOnlyField()
-
-    class Meta:
-        model = Unit
-        fields = ["id", "name", "unit_type", "floor", "surface_area", "is_active", "is_occupied"]
-
-
-class PropertyDetailSerializer(PropertySerializer):
-    units = UnitNestedSerializer(many=True, read_only=True)
-
-    class Meta(PropertySerializer.Meta):
-        fields = PropertySerializer.Meta.fields + ["units"]

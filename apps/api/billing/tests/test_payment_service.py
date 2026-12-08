@@ -21,7 +21,6 @@ class TestPostPayment:
             currency="XAF",
             payment_date=date.today(),
             payment_method="cash",
-            reference="REF001",
             notes="",
             actor=actor,
         )
@@ -39,7 +38,6 @@ class TestPostPayment:
                 currency="XAF",
                 payment_date=date.today(),
                 payment_method="cash",
-                reference="",
                 notes="",
                 actor=actor,
             )
@@ -61,7 +59,6 @@ class TestVoidPayment:
             currency="XAF",
             payment_date=date.today(),
             payment_method="cash",
-            reference="",
             notes="",
             actor=actor,
         )

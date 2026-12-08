@@ -7,7 +7,6 @@ class AuditAction(models.TextChoices):
     UPDATE = "update", "Update"
     VOID = "void", "Void"
     HARD_DELETE = "hard_delete", "Hard Delete"
-    RENEW_LEASE = "renew_lease", "Renew Lease"
     TERMINATE_LEASE = "terminate_lease", "Terminate Lease"
 
 

@@ -5,7 +5,7 @@ from .models import Tenant, Lease
 
 
 class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
-    owner_hidden_fields = ("notes",)
+    hidden_from_standard = ("notes",)
 
     display_name = serializers.ReadOnlyField()
 
@@ -25,11 +25,10 @@ class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
 
 class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     scoped_relations = {"unit": scope_units, "tenant": scope_tenants}
-    owner_hidden_fields = ("notes",)
+    hidden_from_standard = ("notes",)
 
     tenant_name = serializers.CharField(source="tenant.display_name", read_only=True)
     unit_name = serializers.CharField(source="unit.__str__", read_only=True)
-    monthly_rent_equivalent = serializers.ReadOnlyField()
 
     class Meta:
         model = Lease
@@ -37,14 +36,9 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "id", "unit", "unit_name", "tenant", "tenant_name",
             "status", "start_date", "end_date",
             "rent_unit_price", "currency", "billing_interval_months",
-            "billing_cycle_anchor", "prorate_first_period",
-            "deposit_amount",
-            "late_fee_type", "late_fee_value", "late_fee_grace_period_days",
-            "renewed_from", "notes",
-            "monthly_rent_equivalent",
-            "created_by", "created_at", "updated_at",
+            "notes", "created_by", "created_at", "updated_at",
         ]
-        read_only_fields = ["id", "status", "created_by", "created_at", "updated_at", "renewed_from"]
+        read_only_fields = ["id", "status", "created_by", "created_at", "updated_at"]
 
     def validate(self, attrs):
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
@@ -56,13 +50,6 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["created_by"] = self.context["request"].user
         return super().create(validated_data)
-
-
-class LeaseRenewSerializer(serializers.Serializer):
-    new_end_date = serializers.DateField(required=False, allow_null=True)
-    new_rent_unit_price = serializers.DecimalField(
-        max_digits=14, decimal_places=2, required=False, allow_null=True
-    )
 
 
 class LeaseTerminateSerializer(serializers.Serializer):

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from faker import Faker
 
 from portfolio.tests.factories import UnitFactory
-from tenants.models import Tenant, Lease, LeaseStatus, Currency, BillingCycleAnchor
+from tenants.models import Tenant, Lease, LeaseStatus, Currency
 
 fake = Faker()
 User = get_user_model()
@@ -45,6 +45,4 @@ class LeaseFactory(DjangoModelFactory):
     rent_unit_price = factory.Faker("pydecimal", left_digits=5, right_digits=2, positive=True)
     currency = Currency.XAF
     billing_interval_months = 1
-    billing_cycle_anchor = BillingCycleAnchor.LEASE_START
-    deposit_amount = factory.LazyAttribute(lambda o: o.rent_unit_price)
     created_by = factory.SubFactory(UserFactory)

@@ -29,9 +29,9 @@ def admin_user(db):
 
 
 @pytest.fixture
-def owner_user(db):
+def standard_user(db):
     return User.objects.create_user(
-        username="owner", email="owner@test.com", password="TestPass123!", role="owner"
+        username="owner", email="owner@test.com", password="TestPass123!", role="standard"
     )
 
 
@@ -42,6 +42,6 @@ def admin_client(api_client, admin_user):
 
 
 @pytest.fixture
-def owner_client(api_client, owner_user):
-    api_client.force_authenticate(user=owner_user)
+def standard_client(api_client, standard_user):
+    api_client.force_authenticate(user=standard_user)
     return api_client

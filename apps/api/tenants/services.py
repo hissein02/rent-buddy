@@ -1,84 +1,40 @@
 from datetime import date, timedelta
-from decimal import Decimal
 from typing import Optional
 
 from dateutil.relativedelta import relativedelta
 from django.db import transaction
 
 from audit.models import AuditLog, AuditAction
-from .models import Lease, LeaseStatus, BillingCycleAnchor
+from .models import Lease, LeaseStatus
 
 
 def following_period_start(lease: Lease, period_start: date) -> date:
     """First day of the period after the one starting on `period_start`."""
     following = period_start + relativedelta(months=lease.billing_interval_months)
-    # A lease anchored on the 29th-31st is clamped by short months; return to
-    # its own day afterwards instead of staying on the 28th for good.
-    anchor_day = lease.start_date.day
-    if (
-        lease.billing_cycle_anchor == BillingCycleAnchor.LEASE_START
-        and anchor_day > 28
-        and period_start.day >= 28
-    ):
-        following += relativedelta(day=anchor_day)
+    # A lease starting on the 29th-31st is clamped by short months; return to its
+    # own day afterwards instead of staying on the 28th for good.
+    if lease.start_date.day > 28 and period_start.day >= 28:
+        following += relativedelta(day=lease.start_date.day)
     return following
 
 
 def get_next_invoice_period_start(lease: Lease) -> Optional[date]:
-    """
-    Returns the period_start for the next invoice to be generated, or None if none is due.
-    Invoices are due in advance: a period_start invoice should be generated when today >= period_start.
-    """
+    """Start of the next period to record, or None if nothing is due yet."""
     if lease.status != LeaseStatus.ACTIVE:
         return None
 
-    today = date.today()
+    from billing.models import Invoice, InvoiceStatus
 
-    from billing.models import Invoice, InvoiceStatus, InvoiceLineType
-
-    # Last non-void rent invoice (exclude deposit-only invoices)
-    last_rent_invoice = (
+    last = (
         Invoice.objects.filter(lease=lease)
         .exclude(status=InvoiceStatus.VOID)
-        .filter(lines__line_type=InvoiceLineType.RENT)
         .order_by("-period_start")
         .first()
     )
+    candidate = last.period_end + timedelta(days=1) if last else lease.start_date
 
-    # Last non-void stub invoice (prorated first period)
-    last_stub_invoice = (
-        Invoice.objects.filter(lease=lease, is_prorated=True)
-        .exclude(status=InvoiceStatus.VOID)
-        .order_by("-period_start")
-        .first()
-    )
-
-    if last_rent_invoice is None and last_stub_invoice is None:
-        # No invoices yet – determine first billing date
-        if lease.billing_cycle_anchor == BillingCycleAnchor.LEASE_START:
-            candidate = lease.start_date
-        else:  # MONTH_START
-            if lease.prorate_first_period and lease.start_date.day != 1:
-                # Stub invoice first
-                candidate = lease.start_date
-            else:
-                candidate = lease.start_date.replace(day=1)
-    elif last_stub_invoice and last_rent_invoice is None:
-        # Stub was generated; next is the first full-month invoice
-        next_month_first = lease.start_date.replace(day=1) + relativedelta(months=1)
-        candidate = next_month_first
-    else:
-        # Normal next period
-        assert last_rent_invoice is not None
-        candidate = last_rent_invoice.period_end + timedelta(days=1)
-
-    if candidate > today:
+    if candidate > date.today() or (lease.end_date and candidate > lease.end_date):
         return None
-
-    # Don't go past lease end date
-    if lease.end_date and candidate > lease.end_date:
-        return None
-
     return candidate
 
 
@@ -120,7 +76,7 @@ def reopen_if_extended(lease: Lease) -> None:
 
 
 def activate_lease(lease: Lease, actor) -> Lease:
-    """Transition a lease from DRAFT to ACTIVE and generate initial invoices."""
+    """Transition a lease from DRAFT to ACTIVE."""
     if lease.status != LeaseStatus.DRAFT:
         raise ValueError(f"Cannot activate lease in status '{lease.status}'.")
 
@@ -143,11 +99,6 @@ def activate_lease(lease: Lease, actor) -> Lease:
             reason="Lease activated",
         )
 
-        # Generate deposit invoice if applicable
-        from billing.services.invoice_service import generate_deposit_invoice, generate_stub_invoice
-        generate_deposit_invoice(lease, actor)
-        generate_stub_invoice(lease, actor)
-
     return lease
 
 
@@ -159,7 +110,7 @@ def terminate_lease(lease: Lease, reason: str, termination_date: date, actor) ->
     if termination_date < lease.start_date:
         raise ValueError("The termination date is before the lease starts.")
 
-    from billing.models import Invoice, InvoiceLineType, InvoiceStatus
+    from billing.models import Invoice, InvoiceStatus
     from billing.services.invoice_service import (
         generate_due_invoices_for_all_active_leases,
         void_invoice,
@@ -170,11 +121,7 @@ def terminate_lease(lease: Lease, reason: str, termination_date: date, actor) ->
         lease.save(update_fields=["end_date", "updated_at"])
         generate_due_invoices_for_all_active_leases(actor, Lease.objects.filter(pk=lease.pk))
         not_owed = Invoice.objects.filter(
-            pk__in=Invoice.objects.filter(
-                lease=lease, lines__line_type=InvoiceLineType.RENT
-            ).values("pk"),
-            period_start__gt=termination_date,
-            paid_amount=0,
+            lease=lease, period_start__gt=termination_date, paid_amount=0
         ).exclude(status=InvoiceStatus.VOID)
         for invoice in not_owed:
             void_invoice(invoice, "Lease terminated before this period", actor)
@@ -197,138 +144,53 @@ def terminate_lease(lease: Lease, reason: str, termination_date: date, actor) ->
     return lease
 
 
-def renew_lease(
-    lease: Lease,
-    new_end_date: Optional[date],
-    new_rent_unit_price: Optional[Decimal],
-    actor,
-) -> Lease:
-    """Create a new lease as a renewal of the expiring one."""
-    if lease.status not in (LeaseStatus.ACTIVE, LeaseStatus.EXPIRED):
-        raise ValueError(f"Cannot renew lease in status '{lease.status}'.")
-
-    with transaction.atomic():
-        # Expire the old lease
-        old_end = lease.end_date or date.today()
-        lease.status = LeaseStatus.EXPIRED
-        lease.save(update_fields=["status", "updated_at"])
-
-        new_start = old_end + timedelta(days=1)
-        new_lease = Lease.objects.create(
-            unit=lease.unit,
-            tenant=lease.tenant,
-            status=LeaseStatus.ACTIVE,
-            start_date=new_start,
-            end_date=new_end_date,
-            rent_unit_price=new_rent_unit_price if new_rent_unit_price is not None else lease.rent_unit_price,
-            currency=lease.currency,
-            billing_interval_months=lease.billing_interval_months,
-            billing_cycle_anchor=lease.billing_cycle_anchor,
-            prorate_first_period=lease.prorate_first_period,
-            deposit_amount=lease.deposit_amount,
-            late_fee_type=lease.late_fee_type,
-            late_fee_value=lease.late_fee_value,
-            late_fee_grace_period_days=lease.late_fee_grace_period_days,
-            renewed_from=lease,
-            created_by=actor,
-        )
-
-        AuditLog.objects.create(
-            actor=actor,
-            action=AuditAction.RENEW_LEASE,
-            object_type="Lease",
-            object_id=str(new_lease.pk),
-            object_repr=str(new_lease),
-            reason=f"Renewed from lease #{lease.pk}",
-        )
-
-    return new_lease
-
-
-def get_lease_deletion_plan(lease: Lease) -> dict:
-    """Count every record a force delete of this lease would destroy.
-
-    Used to show the operator exactly what they are about to lose before they
-    confirm. Rows that cascade on their own (invoice lines, attachments) are
-    counted too so the total is honest.
-    """
+def _lease_records(lease: Lease):
     from django.db.models import Q
 
-    from billing.models import Allocation, Invoice, InvoiceLine, Payment
-    from deposits.models import DepositTransaction
+    from billing.models import Allocation, Invoice, Payment
 
     invoices = Invoice.objects.filter(lease=lease)
     payments = Payment.objects.filter(lease=lease)
     allocations = Allocation.objects.filter(
         Q(invoice__in=invoices) | Q(payment__in=payments)
     ).distinct()
+    return {"invoice": invoices, "payment": payments, "allocation": allocations}
 
-    counts = {
-        "invoice": invoices.count(),
-        "payment": payments.count(),
-        "allocation": allocations.count(),
-        "deposit transaction": DepositTransaction.objects.filter(lease=lease).count(),
-        "invoice line": InvoiceLine.objects.filter(invoice__in=invoices).count(),
-    }
+
+def get_lease_deletion_plan(lease: Lease) -> dict:
+    """What a force delete of this lease would destroy, to show before confirming."""
+    counts = {name: rows.count() for name, rows in _lease_records(lease).items()}
     return {
         "lease_id": lease.pk,
         "lease_repr": str(lease),
-        "will_delete": {k: v for k, v in counts.items() if v},
+        "will_delete": {name: n for name, n in counts.items() if n},
         "total": sum(counts.values()),
     }
 
 
 def force_delete_lease(lease: Lease, actor, reason: str = "") -> dict:
-    """Delete a lease together with every financial record attached to it.
+    """Delete a lease together with its rent and payment records.
 
-    The normal delete is blocked by PROTECT on purpose — posted invoices and
-    payments are financial records and should be voided, not removed. This is
-    the deliberate escape hatch for test data and mistaken entries: it snapshots
-    everything to the audit log first, then deletes in dependency order.
+    The normal delete is blocked by PROTECT on purpose. This is the escape hatch
+    for test data and mistaken entries: everything is snapshotted to the audit
+    log first.
     """
-    from django.db.models import Q
-
-    from audit.models import AuditAction, AuditLog
-    from billing.models import Allocation, Invoice, Payment
-    from billing.serializers import (
-        AllocationSerializer,
-        InvoiceDetailSerializer,
-        PaymentSerializer,
-    )
     from core.snapshots import to_jsonable
-    from deposits.models import DepositTransaction
-    from deposits.serializers import DepositTransactionSerializer
-    from .serializers import LeaseSerializer
 
     plan = get_lease_deletion_plan(lease)
 
     with transaction.atomic():
-        invoices = Invoice.objects.filter(lease=lease)
-        payments = Payment.objects.filter(lease=lease)
-        allocations = Allocation.objects.filter(
-            Q(invoice__in=invoices) | Q(payment__in=payments)
-        ).distinct()
-        deposits = DepositTransaction.objects.filter(lease=lease)
+        records = _lease_records(lease)
+        snapshot = to_jsonable({
+            "lease": Lease.objects.filter(pk=lease.pk).values().get(),
+            **{name: list(rows.values()) for name, rows in records.items()},
+        })
+        lease_repr, lease_id = str(lease), str(lease.pk)
 
-        # Capture everything before any of it disappears.
-        snapshot = to_jsonable(
-            {
-                "lease": LeaseSerializer(lease).data,
-                "invoices": InvoiceDetailSerializer(invoices, many=True).data,
-                "payments": PaymentSerializer(payments, many=True).data,
-                "allocations": AllocationSerializer(allocations, many=True).data,
-                "deposit_transactions": DepositTransactionSerializer(deposits, many=True).data,
-            }
-        )
-        lease_repr = str(lease)
-        lease_id = str(lease.pk)
-
-        # Dependency order: allocations hold invoices AND payments; deposits hold
-        # the lease. Invoice lines and attachments cascade on their own.
-        allocations.delete()
-        deposits.delete()
-        invoices.delete()
-        payments.delete()
+        # Dependency order: allocations hold both invoices and payments.
+        records["allocation"].delete()
+        records["invoice"].delete()
+        records["payment"].delete()
         lease.delete()
 
         AuditLog.objects.create(

@@ -24,7 +24,7 @@
 	let saving = $state(false);
 	let error = $state('');
 
-	const isOwner = $derived($currentUser?.role === 'owner');
+	const isStandard = $derived($currentUser?.role === 'standard');
 	const query = $derived(property ? `property=${property}` : `lease=${lease}`);
 
 	function reset() {
@@ -99,7 +99,7 @@
 			/>
 			<textarea class="input" rows="3" bind:value={body} placeholder={$t('notes.placeholder')} aria-label={$t('notes.title')}></textarea>
 			<DateField bind:value={date} label={$t('notes.date')} />
-			{#if !isOwner}
+			{#if !isStandard}
 				<label class="flex min-h-9 items-center gap-2 text-sm">
 					<input type="checkbox" bind:checked={shared} />{$t('notes.share')}
 				</label>
@@ -122,7 +122,7 @@
 					<p class="whitespace-pre-wrap break-words">{note.body}</p>
 					<p class="mt-1 text-[13px] text-muted">
 						{formatDate(note.date)} · {$t(`notes.categories.${note.category}`)} · {note.author}
-						{#if !isOwner && note.shared_with_owner}· {$t('notes.shared')}{/if}
+						{#if !isStandard && note.shared_with_owner}· {$t('notes.shared')}{/if}
 					</p>
 				</div>
 				{#if note.can_edit}

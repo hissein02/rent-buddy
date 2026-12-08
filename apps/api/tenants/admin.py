@@ -16,7 +16,7 @@ class LeaseAdmin(admin.ModelAdmin):
         "__str__", "status", "start_date", "end_date",
         "rent_unit_price", "currency", "billing_interval_months",
     ]
-    list_filter = ["status", "currency", "billing_cycle_anchor"]
+    list_filter = ["status", "currency", ]
     search_fields = ["tenant__first_name", "tenant__last_name", "unit__name"]
-    raw_id_fields = ["unit", "tenant", "created_by", "renewed_from"]
+    raw_id_fields = ["unit", "tenant", "created_by", ]
     date_hierarchy = "start_date"

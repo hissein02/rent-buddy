@@ -4,9 +4,8 @@ import pytest
 from decimal import Decimal
 
 from audit.models import AuditAction, AuditLog
-from billing.models import Allocation, Invoice, InvoiceLine, Payment
+from billing.models import Allocation, Invoice, Payment
 from billing.tests.factories import InvoiceFactory, PaymentFactory
-from deposits.models import DepositTransaction
 from tenants.models import Lease, LeaseStatus
 from tenants.tests.factories import LeaseFactory
 
@@ -16,17 +15,9 @@ def loaded_lease(admin_user):
     """A lease carrying one of everything that blocks a normal delete."""
     lease = LeaseFactory(status=LeaseStatus.ACTIVE)
     invoice = InvoiceFactory(lease=lease, total_amount=Decimal("1000.00"))
-    InvoiceLine.objects.create(
-        invoice=invoice, line_type="rent", description="Rent",
-        quantity=Decimal("1"), unit_price=Decimal("1000.00"), amount=Decimal("1000.00"),
-    )
     payment = PaymentFactory(lease=lease, amount=Decimal("400.00"))
     Allocation.objects.create(
         payment=payment, invoice=invoice, amount=Decimal("400.00"), created_by=admin_user
-    )
-    DepositTransaction.objects.create(
-        lease=lease, transaction_type="received", amount=Decimal("500.00"),
-        date=lease.start_date, created_by=admin_user,
     )
     return lease
 
@@ -48,9 +39,8 @@ class TestDeletionPreview:
         assert res.status_code == 200
         assert res.data["will_delete"] == {
             "invoice": 1, "payment": 1, "allocation": 1,
-            "deposit transaction": 1, "invoice line": 1,
         }
-        assert res.data["total"] == 5
+        assert res.data["total"] == 3
 
     def test_preview_changes_nothing(self, admin_client, loaded_lease):
         admin_client.get(f"/api/v1/leases/{loaded_lease.pk}/deletion-preview/")
@@ -59,7 +49,7 @@ class TestDeletionPreview:
         assert Invoice.objects.filter(lease=loaded_lease).count() == 1
 
     @pytest.mark.parametrize(
-        "client_name", ["owner_client"]
+        "client_name", ["standard_client"]
     )
     def test_preview_is_admin_only(self, request, client_name, loaded_lease):
         client = request.getfixturevalue(client_name)
@@ -80,10 +70,7 @@ class TestForceDelete:
         assert not Lease.objects.filter(pk=lease_id).exists()
         assert not Invoice.objects.filter(lease_id=lease_id).exists()
         assert not Payment.objects.filter(lease_id=lease_id).exists()
-        assert not DepositTransaction.objects.filter(lease_id=lease_id).exists()
         assert Allocation.objects.count() == 0
-        # Invoice lines cascade with their invoice.
-        assert InvoiceLine.objects.count() == 0
 
     def test_confirm_is_required(self, admin_client, loaded_lease):
         res = admin_client.delete(
@@ -93,7 +80,7 @@ class TestForceDelete:
         assert Lease.objects.filter(pk=loaded_lease.pk).exists()
 
     @pytest.mark.parametrize(
-        "client_name", ["owner_client"]
+        "client_name", ["standard_client"]
     )
     def test_force_delete_is_admin_only(self, request, client_name, loaded_lease):
         client = request.getfixturevalue(client_name)
@@ -107,7 +94,7 @@ class TestForceDelete:
         self, admin_client, loaded_lease
     ):
         lease_id = loaded_lease.pk
-        invoice_number = Invoice.objects.get(lease_id=lease_id).invoice_number
+        invoice_id = Invoice.objects.get(lease_id=lease_id).pk
 
         admin_client.delete(
             f"/api/v1/leases/{lease_id}/force-delete/",
@@ -121,10 +108,9 @@ class TestForceDelete:
         assert entry.reason == "test data"
         snap = entry.snapshot_json
         assert snap["lease"]["id"] == lease_id
-        assert snap["invoices"][0]["invoice_number"] == invoice_number
-        assert len(snap["payments"]) == 1
-        assert len(snap["allocations"]) == 1
-        assert len(snap["deposit_transactions"]) == 1
+        assert snap["invoice"][0]["id"] == invoice_id
+        assert len(snap["payment"]) == 1
+        assert len(snap["allocation"]) == 1
 
     def test_works_on_a_lease_with_no_attachments_at_all(self, admin_client):
         lease = LeaseFactory(status=LeaseStatus.DRAFT)

@@ -43,7 +43,7 @@
 	createLabel={$t('owners.addOwner')}
 	createFields={fields}
 	blank={() => ({ is_company: false, company_name: '', first_name: '', last_name: '', email: '', phone: '', address: '' })}
-	create={isAdmin ? (v) => api.owners.create(v) : undefined}
+	create={(v) => api.owners.create(v)}
 	editTitle={(o) => o.display_name}
 	editFields={() => fields}
 	toForm={(o) => ({ ...o, notes: o.notes ?? '' })}

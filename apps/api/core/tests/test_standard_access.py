@@ -1,4 +1,4 @@
-"""An owner account manages its own records and nothing else."""
+"""A standard account manages the records of its owners and nothing else."""
 from datetime import date
 from decimal import Decimal
 
@@ -40,7 +40,7 @@ def make_side(tag, account=None):
 
 @pytest.fixture
 def world():
-    relative = User.objects.create_user(username="cousin", password="x", role="owner")
+    relative = User.objects.create_user(username="cousin", password="x", role="standard")
     mine = make_side("Mine")
     theirs = make_side("Cousin", account=relative)
     admin = User.objects.get(username="boss")
@@ -72,7 +72,6 @@ def test_cannot_attach_records_to_someone_else(world):
     assert client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"unit": mine["unit"].pk}).status_code == 400
     assert client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"tenant": mine["tenant"].pk}).status_code == 400
     assert client.post(f"{API}/notes/", {"property": mine["property"].pk, "body": "x"}).status_code == 400
-    assert client.post(f"{API}/owners/", {"last_name": "New"}).status_code == 403
 
 
 def test_can_manage_own_records(world):
@@ -96,12 +95,7 @@ def test_shared_tenant_is_read_only_for_the_relative(world):
 
 
 def test_every_other_endpoint_refuses_owner_accounts(world):
-    for path in [
-        "invoices/", "payments/", "allocations/", "deposits/", "audit-logs/", "users/",
-        "notifications/", "settings/company/", "settings/email/", "settings/tasks/",
-        "settings/signatories/", "reports/arrears/", "reports/export/invoices/",
-        "reports/export/payments/",
-    ]:
+    for path in ["users/", "users/1/", "users/1/set-password/", "settings/company/", "settings/company/logo/"]:
         assert world["relative"].get(f"{API}/{path}").status_code == 403, path
     access = world["relative"].post(
         f"{API}/owners/{world['theirs']['owner'].pk}/access/",
@@ -286,3 +280,34 @@ def test_this_months_due_includes_rent_starting_later_in_the_month(world):
     Invoice.objects.all().delete()
     data = world["admin"].get(f"{API}/reports/dashboard/").data
     assert Decimal(data["expected_this_month"][0]["amount"]) == 2000
+
+
+def test_removed_features_are_gone(world):
+    for path in ["invoices/", "payments/", "allocations/", "deposits/", "notifications/", "audit-logs/",
+                 "settings/email/", "settings/tasks/", "settings/signatories/", "reports/arrears/",
+                 "reports/export/invoices/", f"leases/{world['mine']['lease'].pk}/renew/"]:
+        assert world["admin"].get(f"{API}/{path}").status_code == 404, path
+
+
+def test_a_standard_account_can_add_an_owner_and_keeps_it(world):
+    relative = world["relative"]
+    made = relative.post(f"{API}/owners/", {"last_name": "Auntie"})
+    assert made.status_code == 201, made.data
+    owner = Owner.objects.get(pk=made.data["id"])
+    assert owner.account == world["relative_user"]
+    assert owner.pk in ids(relative.get(f"{API}/owners/"))
+    # It is theirs to use straight away, but only an admin removes owners.
+    prop = {"name": "Her house", "owner": owner.pk, "address_line1": "1", "city": "N"}
+    assert relative.post(f"{API}/properties/", prop).status_code == 201
+    assert relative.delete(f"{API}/owners/{owner.pk}/").status_code == 403
+
+
+def test_a_standard_account_cannot_hand_a_new_owner_to_someone_else(world):
+    admin = User.objects.get(username="boss")
+    made = world["relative"].post(f"{API}/owners/", {"last_name": "X", "account": admin.pk})
+    assert Owner.objects.get(pk=made.data["id"]).account == world["relative_user"]
+
+
+def test_owners_added_by_an_admin_are_not_linked_to_anyone(world):
+    made = world["admin"].post(f"{API}/owners/", {"last_name": "Plain"})
+    assert Owner.objects.get(pk=made.data["id"]).account is None

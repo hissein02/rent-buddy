@@ -11,7 +11,7 @@ class Owner(models.Model):
     phone = models.CharField(max_length=50, blank=True)
     address = models.TextField(blank=True)
     notes = models.TextField(blank=True)
-    # Login that is allowed to manage this owner's records (role "owner").
+    # Login that is allowed to manage this owner's records (a standard account).
     account = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

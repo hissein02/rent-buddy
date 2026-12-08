@@ -14,11 +14,7 @@ urlpatterns = [
     path("", include("core.urls")),
     path("", include("portfolio.urls")),
     path("", include("tenants.urls")),
-    path("", include("billing.urls")),
-    path("", include("deposits.urls")),
-    path("", include("audit.urls")),
     path("", include("reports.urls")),
     path("", include("settings_app.urls")),
-    path("", include("notifications.urls")),
     path("", include("notes.urls")),
 ]

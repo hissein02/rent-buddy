@@ -198,7 +198,6 @@ export const api = {
 	owners: {
 		list: (params = '') =>
 			apiFetch<PaginatedResponse<import('./types').Owner>>(`/owners/?${params}`),
-		get: (id: number) => apiFetch<import('./types').Owner>(`/owners/${id}/`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Owner>('/owners/', {
 				method: 'POST',
@@ -222,7 +221,6 @@ export const api = {
 	properties: {
 		list: (params = '') =>
 			apiFetch<PaginatedResponse<import('./types').Property>>(`/properties/?${params}`),
-		get: (id: number) => apiFetch<import('./types').Property>(`/properties/${id}/`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Property>('/properties/', {
 				method: 'POST',
@@ -240,7 +238,6 @@ export const api = {
 	units: {
 		list: (params = '') =>
 			apiFetch<PaginatedResponse<import('./types').Unit>>(`/units/?${params}`),
-		get: (id: number) => apiFetch<import('./types').Unit>(`/units/${id}/`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Unit>('/units/', { method: 'POST', body: JSON.stringify(data) }),
 		update: (id: number, data: unknown) =>
@@ -255,7 +252,6 @@ export const api = {
 	tenants: {
 		list: (params = '') =>
 			apiFetch<PaginatedResponse<import('./types').Tenant>>(`/tenants/?${params}`),
-		get: (id: number) => apiFetch<import('./types').Tenant>(`/tenants/${id}/`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Tenant>('/tenants/', {
 				method: 'POST',
@@ -273,7 +269,6 @@ export const api = {
 	leases: {
 		list: (params = '') =>
 			apiFetch<PaginatedResponse<import('./types').Lease>>(`/leases/?${params}`),
-		get: (id: number) => apiFetch<import('./types').Lease>(`/leases/${id}/`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Lease>('/leases/', {
 				method: 'POST',
@@ -288,11 +283,6 @@ export const api = {
 			apiFetch<import('./types').Lease>(`/leases/${id}/activate/`, { method: 'POST' }),
 		terminate: (id: number, data: unknown) =>
 			apiFetch<import('./types').Lease>(`/leases/${id}/terminate/`, {
-				method: 'POST',
-				body: JSON.stringify(data)
-			}),
-		renew: (id: number, data: unknown) =>
-			apiFetch<import('./types').Lease>(`/leases/${id}/renew/`, {
 				method: 'POST',
 				body: JSON.stringify(data)
 			}),

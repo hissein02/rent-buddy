@@ -10,12 +10,12 @@ class Tenant(models.Model):
     last_name = models.CharField(max_length=100, blank=True)
     company_name = models.CharField(max_length=200, blank=True)
     is_company = models.BooleanField(default=False)
-    email = models.EmailField()
+    email = models.EmailField(blank=True)
     phone = models.CharField(max_length=50, blank=True)
     id_number = models.CharField(max_length=100, blank=True)
     address = models.TextField(blank=True)
     notes = models.TextField(blank=True)
-    # Lets an owner account see a tenant it added before any lease exists.
+    # Lets a standard account see a tenant it added before any lease exists.
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -43,17 +43,6 @@ class Currency(models.TextChoices):
     XAF = "XAF", "CFA Franc BEAC"
     EUR = "EUR", "Euro"
     USD = "USD", "US Dollar"
-
-
-class BillingCycleAnchor(models.TextChoices):
-    LEASE_START = "lease_start", "Lease start date (rolling)"
-    MONTH_START = "month_start", "1st of month (calendar)"
-
-
-class LateFeeType(models.TextChoices):
-    NONE = "none", "No late fee"
-    FIXED = "fixed", "Fixed amount"
-    PERCENTAGE = "percentage", "Percentage of rent"
 
 
 class LeaseStatus(models.TextChoices):
@@ -97,47 +86,6 @@ class Lease(models.Model):
         default=1,
         validators=[MinValueValidator(1)],
     )
-    billing_cycle_anchor = models.CharField(
-        max_length=20,
-        choices=BillingCycleAnchor.choices,
-        default=BillingCycleAnchor.LEASE_START,
-    )
-    prorate_first_period = models.BooleanField(
-        default=False,
-        help_text="Only relevant when anchor=month_start and start_date is not the 1st.",
-    )
-
-    # Deposit
-    deposit_amount = models.DecimalField(
-        max_digits=14,
-        decimal_places=2,
-        default=Decimal("0"),
-        validators=[MinValueValidator(Decimal("0"))],
-    )
-
-    # Late fees
-    late_fee_type = models.CharField(
-        max_length=20,
-        choices=LateFeeType.choices,
-        default=LateFeeType.NONE,
-    )
-    late_fee_value = models.DecimalField(
-        max_digits=10,
-        decimal_places=2,
-        default=Decimal("0"),
-        validators=[MinValueValidator(Decimal("0"))],
-    )
-    late_fee_grace_period_days = models.PositiveIntegerField(default=0)
-
-    # Renewal chain
-    renewed_from = models.ForeignKey(
-        "self",
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name="renewals",
-    )
-
     # Audit
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -155,11 +103,6 @@ class Lease(models.Model):
     def rent_period_total(self):
         """Amount invoiced for one billing period: unit price x quantity."""
         return self.rent_unit_price * self.billing_interval_months
-
-    @property
-    def monthly_rent_equivalent(self):
-        """Kept for the API surface; with a monthly unit price these are the same."""
-        return self.rent_unit_price
 
     def __str__(self):
         return f"Lease #{self.pk} \u2013 {self.tenant.display_name} @ {self.unit}"

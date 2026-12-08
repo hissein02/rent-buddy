@@ -41,7 +41,9 @@
 		{ key: 'end_date', label: $t('leases.endDate'), type: 'date', half: true },
 		{ key: 'rent_unit_price', label: $t('leases.rentAmount'), type: 'number', required: true, half: true },
 		{ key: 'billing_interval_months', label: $t('ui.paidEvery'), type: 'select', half: true,
-			options: [1, 3, 6, 12].map((n) => ({ value: n, label: $t(`rent.every.m${n}`) })) }
+			options: [1, 3, 6, 12].map((n) => ({ value: n, label: $t(`rent.every.m${n}`) })) },
+		{ key: 'currency', label: $t('common.currency'), type: 'select',
+			options: [{ value: 'XAF', label: 'FCFA (XAF)' }, { value: 'EUR', label: 'Euro (EUR)' }, { value: 'USD', label: 'US Dollar (USD)' }] }
 	]);
 
 	const editFields: Field[] = $derived([
@@ -101,7 +103,7 @@
 	load={(params) => api.leases.list(params.toString())}
 	createLabel={$t('leases.addLease')}
 	{createFields}
-	blank={() => ({ unit: '', tenant: '', start_date: '', end_date: '', rent_unit_price: '', billing_interval_months: 1 })}
+	blank={() => ({ unit: '', tenant: '', start_date: '', end_date: '', rent_unit_price: '', billing_interval_months: 1, currency: 'XAF' })}
 	{create}
 	editTitle={(l) => l.tenant_name}
 	editSubtitle={(l) => l.unit_name}

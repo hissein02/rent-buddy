@@ -5,7 +5,7 @@ import pytest
 
 from audit.models import AuditAction, AuditLog
 from billing.models import Invoice, InvoiceStatus, Payment
-from core.tests.test_owner_access import API, world  # noqa: F401  (fixture)
+from core.tests.test_standard_access import API, world  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
 URL = f"{API}/reports/payments/"

@@ -6,9 +6,6 @@ ALLOWED_HOSTS = ["*"]
 
 INTERNAL_IPS = ["127.0.0.1"]
 
-# Show emails in console during development
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
-
 # Disable password validation in dev for convenience
 AUTH_PASSWORD_VALIDATORS = []
 

@@ -37,7 +37,7 @@ class LoginView(TokenObtainPairView):
 
 class LogoutView(APIView):
     """Blacklist the refresh token on logout."""
-    owner_access = True
+    standard_access = True
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -54,7 +54,7 @@ class LogoutView(APIView):
 
 class MeView(APIView):
     """Return the current authenticated user."""
-    owner_access = True
+    standard_access = True
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
@@ -72,7 +72,7 @@ class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
-    owner_access = True
+    standard_access = True
 
     def post(self, request):
         serializer = ChangePasswordSerializer(data=request.data, context={"request": request})

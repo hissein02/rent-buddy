@@ -11,7 +11,7 @@ User = get_user_model()
 
 
 class OwnerLinksMixin(serializers.Serializer):
-    """`owner_ids`: the owner records an owner account manages."""
+    """`owner_ids`: the property owners a standard account manages."""
 
     owner_ids = serializers.PrimaryKeyRelatedField(
         source="owner_records", many=True, required=False, queryset=Owner.objects.all()
@@ -24,7 +24,7 @@ class OwnerLinksMixin(serializers.Serializer):
         return owners
 
     def link_owners(self, user, owners):
-        if user.role != Role.OWNER:
+        if user.role != Role.STANDARD:
             user.owner_records.update(account=None)
         elif owners is not None:
             user.owner_records.exclude(pk__in=[o.pk for o in owners]).update(account=None)

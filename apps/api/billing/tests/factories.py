@@ -1,5 +1,3 @@
-import random
-import string
 from decimal import Decimal
 
 import factory
@@ -20,9 +18,6 @@ class InvoiceFactory(DjangoModelFactory):
         model = Invoice
 
     lease = factory.SubFactory(LeaseFactory)
-    invoice_number = factory.LazyFunction(
-        lambda: "INV-" + "".join(random.choices(string.digits, k=8))
-    )
     period_start = factory.Faker("date_this_year")
     period_end = factory.LazyAttribute(lambda o: o.period_start.replace(day=28))
     due_date = factory.SelfAttribute("period_start")

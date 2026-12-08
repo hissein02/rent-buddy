@@ -19,7 +19,7 @@ def signed_in(username, role):
     return user, client
 
 
-@pytest.mark.parametrize("role", ["admin", "owner"])
+@pytest.mark.parametrize("role", ["admin", "standard"])
 def test_preferences_are_saved_on_the_account(role):
     _user, client = signed_in("me", role)
     assert client.get(ME).data["theme"] == "light"
@@ -30,14 +30,14 @@ def test_preferences_are_saved_on_the_account(role):
 
 
 def test_preferences_are_per_account():
-    _a, first = signed_in("a", "owner")
-    _b, second = signed_in("b", "owner")
+    _a, first = signed_in("a", "standard")
+    _b, second = signed_in("b", "standard")
     first.patch(ME, {"theme": "dark"})
     assert second.get(ME).data["theme"] == "light"
 
 
 def test_numbers_default_to_the_us_style_and_can_be_changed():
-    _user, client = signed_in("me", "owner")
+    _user, client = signed_in("me", "standard")
     assert client.get(ME).data["number_format"] == "us"
     assert client.patch(ME, {"number_format": "fr"}).status_code == 200
     assert client.get(ME).data["number_format"] == "fr"
@@ -56,20 +56,20 @@ def test_amounts_quoted_by_the_server_follow_the_preference(amount, us, french):
 
 @pytest.mark.parametrize("body", [{"theme": "neon"}, {"language": "de"}, {"start_page": "users"}])
 def test_unknown_values_are_refused(body):
-    _user, client = signed_in("me", "owner")
+    _user, client = signed_in("me", "standard")
     assert client.patch(ME, body).status_code == 400
 
 
 def test_the_profile_cannot_be_used_to_gain_rights():
-    user, client = signed_in("me", "owner")
+    user, client = signed_in("me", "standard")
     client.patch(ME, {"role": "admin", "username": "boss", "is_active": False}, format="json")
     user.refresh_from_db()
-    assert (user.role, user.username, user.is_active) == ("owner", "me", True)
+    assert (user.role, user.username, user.is_active) == ("standard", "me", True)
 
 
 def test_only_admins_can_rename_the_app():
     _a, admin = signed_in("a", "admin")
-    _b, owner = signed_in("b", "owner")
+    _b, owner = signed_in("b", "standard")
     url = "/api/v1/settings/company/"
     assert owner.put(url, {"display_name": "Mine"}, format="json").status_code == 403
     assert admin.put(url, {"display_name": "myLaborde"}, format="json").status_code == 200

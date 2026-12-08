@@ -14,7 +14,6 @@ def post_payment(
     currency: str,
     payment_date: date,
     payment_method: str,
-    reference: str,
     notes: str,
     actor,
 ) -> Payment:
@@ -33,7 +32,6 @@ def post_payment(
             currency=currency,
             payment_date=payment_date,
             payment_method=payment_method,
-            reference=reference,
             notes=notes,
             status=PaymentStatus.POSTED,
             created_by=actor,
@@ -89,7 +87,7 @@ def void_payment(payment: Payment, reason: str, actor) -> Payment:
 
 
 def hard_delete_payment(payment: Payment, reason: str, actor) -> None:
-    """Admin-only hard delete with full audit snapshot."""
+    """Delete a payment, keeping a snapshot in the audit log."""
     from audit.models import AuditLog, AuditAction
 
     with transaction.atomic():
