@@ -1,63 +1,153 @@
-# Rent Buddy
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="apps/web/static/brand/logo-light.png">
+    <img alt="Rent Buddy" src="apps/web/static/brand/logo-dark.png" width="300">
+  </picture>
+</p>
 
-Keep an eye on your properties and who has paid their rent. Django REST Framework + SvelteKit.
+<p align="center">
+  <img alt="Django 5.2" src="https://img.shields.io/badge/Django-5.2-092E20?logo=django&logoColor=white">
+  <img alt="SvelteKit 2" src="https://img.shields.io/badge/SvelteKit-2-FF3E00?logo=svelte&logoColor=white">
+  <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white">
+  <img alt="Docker Compose" src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white">
+</p>
 
-## What it does
+Rent Buddy is a web application for tracking rental properties and rent payments. It is
+intended for people who manage a small portfolio, their own or their family's, and need
+to know what has been paid, what is overdue and what is due next.
+
+![Payment schedule](docs/screenshots/schedule.png)
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Development](#development)
+- [Production](#production)
+- [Architecture](#architecture)
+
+## Features
+
+**Rent**
+
+- Payment schedule by tenant and month
+- Full and partial payments, with an optional note and undo
+- Payment history, where entries can be corrected or deleted
+- Monthly, quarterly, half-yearly or yearly rent, in USD, EUR or FCFA
+- Amounts in whole units, rounded down
+- Leases close automatically after their end date
+
+**Overview**
+
+- Amount collected this month, overdue rent and occupancy
+- Rent by month for any year
+- Leases ending within 60 days
+
+**Records**
 
 - Owners, properties, units, tenants and leases
-- A payment schedule: record, correct and undo rent payments
-- An overview of what has been collected, what is late, and each year month by month
 - Dated notes on properties and leases
-- Two roles: **admin** sees everything; **standard** only the records of the property owners linked to the account
 
-## Run it
+**Access**
+
+- Admin and standard accounts
+- Standard accounts are limited to the properties of the owners linked to them
+- Notes are private unless shared
+
+**Interface**
+
+- Desktop and mobile layouts
+- Light, dark and system themes
+- English and French
+- US or French number format
+- Default currency for new leases
+- Preferences are saved to the account
+
+## Screenshots
+
+| Overview | Overview, dark theme |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Overview in the dark theme](docs/screenshots/overview-dark.png) |
+
+![Payment history](docs/screenshots/payments.png)
+
+| Schedule | Recording a payment | Overview |
+|---|---|---|
+| ![Schedule on a phone](docs/screenshots/phone-schedule.png) | ![Recording a payment on a phone](docs/screenshots/phone-payment.png) | ![Overview on a phone](docs/screenshots/phone-overview.png) |
+
+The screenshots contain demonstration data.
+
+## Development
+
+### Requirements
+
+- Docker with Compose (for example Docker Desktop)
+- Git
+
+### Setup
+
+1. Clone the repository.
+
+   ```bash
+   git clone https://github.com/hissein02/real-estate-app.git
+   cd real-estate-app
+   ```
+
+2. Create the environment file.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   The default values work for local development. To set your own secret key, generate
+   one and assign it to `SECRET_KEY`:
+
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+   ```
+
+3. Build and start the services. The database is migrated automatically.
+
+   ```bash
+   docker compose up --build
+   ```
+
+   Add `-d` to run in the background.
+
+4. Open the application at http://localhost:5173. On the first launch it asks you to
+   create the administrator account. The page is not available afterwards.
+
+   | Service | Address |
+   |---|---|
+   | Application | http://localhost:5173 |
+   | API documentation | http://localhost:8000/api/docs/ |
+   | Django admin and audit log | http://localhost:8000/admin/ |
+
+5. Optional: load demonstration data (owners, properties, units, tenants, leases and
+   rent). It creates no accounts.
+
+   ```bash
+   docker compose exec api python manage.py seed_data
+   ```
+
+### Stopping
 
 ```bash
-cp .env.example .env
-docker compose up --build
-docker compose exec api python manage.py createsuperuser   # first time
-docker compose exec api python manage.py seed_data         # optional demo data
+docker compose down       # keeps the data
+docker compose down -v    # deletes the database and uploaded files
 ```
 
-- App: http://localhost:5173
-- API docs: http://localhost:8000/api/docs/
-- Django admin (includes the audit log): http://localhost:8000/admin/
+### Applying changes
 
-Demo accounts after `seed_data`: `admin` / `Admin1234!` and `standard` / `Standard1234!`.
+Python and Svelte code reloads automatically. Other changes need a command:
 
-## Stack
-
-| Layer | Technology |
+| Change | Command |
 |---|---|
-| API | Django 5.2, Django REST Framework, JWT |
-| Database | PostgreSQL 16 |
-| Frontend | SvelteKit 2, Svelte 5, Tailwind CSS, Bits UI |
+| Models | `docker compose exec api python manage.py makemigrations`, then `... migrate` |
+| Python requirements | `docker compose up --build` |
+| npm packages | `docker compose up --build -V web` |
 
-## Layout
-
-```
-apps/api/
-  core/          users, roles, access control
-  portfolio/     owners, properties, units
-  tenants/       tenants, leases
-  billing/       rent due (Invoice), payments, allocations
-  reports/       schedule, overview, payment actions
-  notes/         dated notes
-  audit/         record of changes and deletions
-  settings_app/  app name and logo
-apps/web/src/
-  lib/ui/        building blocks: dialogs, tables, dropdowns, date and number fields
-  lib/components/  screens' larger parts
-  routes/        one folder per screen
-```
-
-## How rent is recorded
-
-A lease owes `monthly rent × payment frequency` at the start of each period. These
-records are created when the schedule or overview is opened, and only once each.
-No invoice document is produced. A lease closes by itself after its end date.
-
-## Check your changes
+### Checks
 
 ```bash
 docker compose exec api pytest
@@ -67,12 +157,149 @@ docker compose exec web npm run check
 docker compose exec web npm run lint
 ```
 
-Optional: `pre-commit install` runs the formatters on each commit.
+With [pre-commit](https://pre-commit.com/) installed, `pre-commit install` runs the
+formatters on each commit.
 
-## Before putting it online
+## Production
 
-The compose file is for development only. A production setup needs, at least:
-HTTPS, `DJANGO_SETTINGS_MODULE=config.settings.production` with its own
-`SECRET_KEY`, `DATABASE_URL`, `ALLOWED_HOSTS` and `CORS_ALLOWED_ORIGINS`, both
-images built with `--target prod` (the web one also with `--build-arg VITE_API_URL=…`),
-something to serve static and uploaded files, and database backups. Do not load the demo data.
+Production is defined in `compose.prod.yml`: PostgreSQL, the API served by Gunicorn, the
+web application, and [Caddy](https://caddyserver.com/) as the web server. Caddy obtains
+and renews the HTTPS certificate.
+
+### Requirements
+
+- A Linux server with Docker and Compose
+- A domain name with a DNS A record pointing to the server
+- Ports 80 and 443 open
+
+### Deployment
+
+1. Clone the repository on the server.
+
+   ```bash
+   git clone https://github.com/hissein02/real-estate-app.git
+   cd real-estate-app
+   ```
+
+2. Create the environment file and fill it in.
+
+   ```bash
+   cp .env.prod.example .env.prod
+   nano .env.prod
+   ```
+
+   | Variable | Value |
+   |---|---|
+   | `DOMAIN` | The domain name, without `https://` |
+   | `SECRET_KEY` | Output of `python3 -c "import secrets; print(secrets.token_urlsafe(50))"` |
+   | `POSTGRES_PASSWORD` | Output of `python3 -c "import secrets; print(secrets.token_urlsafe(24))"` |
+   | `SETUP_TOKEN` | Output of `python3 -c "import secrets; print(secrets.token_urlsafe(12))"` |
+
+   Do not commit `.env.prod`. Set the database password before the first start, because
+   the database keeps the password it was created with.
+
+3. Build and start the services.
+
+   ```bash
+   docker compose --env-file .env.prod -f compose.prod.yml up -d --build
+   ```
+
+4. Open `https://<your-domain>` and create the administrator account. The page asks for
+   the value of `SETUP_TOKEN`, so that nobody else can claim the new installation. It is
+   not available once an account exists.
+
+   Do not run `seed_data` in production, so that demonstration records do not mix with
+   real ones.
+
+To try the production setup on your own computer, set `DOMAIN=localhost`. The browser
+will warn about the certificate, which Caddy signs itself in this case.
+
+### Maintenance
+
+The commands below use this alias:
+
+```bash
+alias rb="docker compose --env-file .env.prod -f compose.prod.yml"
+```
+
+| Task | Command |
+|---|---|
+| Status | `rb ps` |
+| Logs | `rb logs -f` |
+| Update | `git pull && rb up -d --build` |
+| Reset a password | `rb exec api python manage.py changepassword USERNAME` |
+| Add an admin from the server | `rb exec api python manage.py createsuperuser` |
+| Stop | `rb down` (adding `-v` deletes all data) |
+
+### Backup and restore
+
+Back up regularly and keep copies away from the server.
+
+```bash
+# Database
+rb exec -T db pg_dump -U rentbuddy -Fc rentbuddy > backup-$(date +%F).dump
+
+# Uploaded files
+rb cp api:/app/media ./media-$(date +%F)
+```
+
+Restoring the database replaces its current content:
+
+```bash
+rb exec -T db pg_restore -U rentbuddy -d rentbuddy --clean --if-exists < backup-YYYY-MM-DD.dump
+```
+
+## Architecture
+
+| Layer | Technology |
+|---|---|
+| API | Django 5.2, Django REST Framework, JWT authentication |
+| Database | PostgreSQL 16 |
+| Web | SvelteKit 2, Svelte 5, Tailwind CSS |
+| Components | Bits UI, TanStack Table, Chart.js, Lucide |
+| Deployment | Docker Compose, Gunicorn, Caddy |
+
+```
+apps/api/
+  core/            accounts, roles, access control
+  portfolio/       owners, properties, units
+  tenants/         tenants, leases
+  billing/         rent due, payments, allocations
+  reports/         schedule, overview, payment actions
+  notes/           dated notes
+  audit/           record of changes and deletions
+  settings_app/    application name and logo
+apps/web/
+  src/lib/ui/          shared interface components
+  src/lib/components/  parts of screens
+  src/routes/          one folder per screen
+  brand-source/        original artwork
+deploy/            web server configuration
+```
+
+### Permissions
+
+| Action | Admin | Standard |
+|---|---|---|
+| Properties, units, tenants, leases | All | Those of linked owners |
+| Record, correct and delete payments | Yes | For those properties |
+| Add owners | Yes | Yes, linked to the account |
+| Delete owners | Yes | No |
+| Notes | All | Shared notes and their own |
+| User accounts, application name and logo | Yes | No |
+
+The API refuses standard accounts by default. An endpoint is opened to them only when its
+data is filtered to their records.
+
+### Rent records
+
+A lease owes the monthly rent multiplied by the payment frequency at the start of each
+period. The record for a period is created once, when the schedule or overview is opened
+after it falls due. Payments are applied to a period, which sets it to paid or partly
+paid. No invoice documents are produced.
+
+### Notes
+
+- The time zone is `Africa/Ndjamena`, set by `TIME_ZONE` in `apps/api/config/settings/base.py`.
+- The application sends no email. An admin resets forgotten passwords.
+- Deleted payments and leases are recorded in the audit log.
