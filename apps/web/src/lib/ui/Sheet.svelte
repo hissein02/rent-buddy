@@ -42,7 +42,9 @@
 				{@render children()}
 			</div>
 			{#if footer}
-				<footer class="flex items-center justify-end gap-2 border-t border-line bg-subtle px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+				<footer
+					class="flex items-center justify-end gap-2 border-t border-line bg-subtle px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+				>
 					{@render footer()}
 				</footer>
 			{/if}
@@ -58,10 +60,14 @@
 		animation: fade 0.2s ease-out;
 	}
 	@keyframes -global-rise {
-		from { transform: translateY(100%); }
+		from {
+			transform: translateY(100%);
+		}
 	}
 	@keyframes -global-fade {
-		from { opacity: 0; }
+		from {
+			opacity: 0;
+		}
 	}
 	@media (min-width: 640px) {
 		:global(.sheet[data-state='open']) {
@@ -69,7 +75,9 @@
 		}
 	}
 	@keyframes -global-slide {
-		from { transform: translateX(calc(100% + 1rem)); }
+		from {
+			transform: translateX(calc(100% + 1rem));
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		:global(.sheet[data-state='open']) {

@@ -25,14 +25,14 @@ class Owner(models.Model):
     class Meta:
         ordering = ["last_name", "first_name", "company_name"]
 
+    def __str__(self):
+        return self.display_name
+
     @property
     def display_name(self):
         if self.is_company:
             return self.company_name or f"Company #{self.pk}"
         return f"{self.first_name} {self.last_name}".strip() or f"Owner #{self.pk}"
-
-    def __str__(self):
-        return self.display_name
 
 
 class PropertyType(models.TextChoices):
@@ -109,10 +109,11 @@ class Unit(models.Model):
         unique_together = [("building", "name")]
         ordering = ["building", "name"]
 
+    def __str__(self):
+        return f"{self.building.name} \u2013 {self.name}"
+
     @property
     def is_occupied(self):
         from tenants.models import LeaseStatus
-        return self.leases.filter(status=LeaseStatus.ACTIVE).exists()
 
-    def __str__(self):
-        return f"{self.building.name} \u2013 {self.name}"
+        return self.leases.filter(status=LeaseStatus.ACTIVE).exists()

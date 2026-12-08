@@ -1,4 +1,5 @@
 from rest_framework.exceptions import PermissionDenied
+
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from .scoping import is_standard

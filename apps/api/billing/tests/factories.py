@@ -7,8 +7,8 @@ from billing.models import (
     Invoice,
     InvoiceStatus,
     Payment,
-    PaymentStatus,
     PaymentMethod,
+    PaymentStatus,
 )
 from tenants.tests.factories import LeaseFactory, UserFactory
 

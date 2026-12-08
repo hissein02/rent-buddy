@@ -17,11 +17,21 @@
 	const tone = (u: Unit) => (u.is_occupied ? 'good' : 'neutral') as 'good' | 'neutral';
 
 	const fields = $derived<Field[]>([
-		{ key: 'building', label: $t('units.property'), type: 'select', required: true, placeholder: $t('units.selectProperty'),
-			options: properties.map((p) => ({ value: p.id, label: p.name })) },
+		{
+			key: 'building',
+			label: $t('units.property'),
+			type: 'select',
+			required: true,
+			placeholder: $t('units.selectProperty'),
+			options: properties.map((p) => ({ value: p.id, label: p.name }))
+		},
 		{ key: 'name', label: $t('units.unitName'), required: true },
-		{ key: 'unit_type', label: $t('common.type'), type: 'select',
-			options: types.map((v) => ({ value: v, label: $t(`units.${v}`) })) },
+		{
+			key: 'unit_type',
+			label: $t('common.type'),
+			type: 'select',
+			options: types.map((v) => ({ value: v, label: $t(`units.${v}`) }))
+		},
 		{ key: 'floor', label: $t('units.floor'), type: 'number', half: true },
 		{ key: 'surface_area', label: $t('units.area'), type: 'number', half: true },
 		{ key: 'is_active', label: $t('common.active'), type: 'toggle' },
@@ -36,11 +46,20 @@
 
 	const columns = $derived<Column<Unit>[]>([
 		{ id: 'name', header: $t('common.name'), value: (u) => u.name, sort: 'name' },
-		{ id: 'property', header: $t('units.property'), value: (u) => u.property_name, sort: 'building__name' },
+		{
+			id: 'property',
+			header: $t('units.property'),
+			value: (u) => u.property_name,
+			sort: 'building__name'
+		},
 		{ id: 'type', header: $t('common.type'), value: typeName },
 		{ id: 'status', header: $t('common.status'), value: status, tone }
 	]);
-	const compact = $derived<Compact<Unit>>({ title: (u) => u.name, subtitle: (u) => `${u.property_name} · ${typeName(u)}`, badge: (u) => ({ label: status(u), tone: tone(u) }) });
+	const compact = $derived<Compact<Unit>>({
+		title: (u) => u.name,
+		subtitle: (u) => `${u.property_name} · ${typeName(u)}`,
+		badge: (u) => ({ label: status(u), tone: tone(u) })
+	});
 </script>
 
 <ResourcePage
@@ -52,12 +71,25 @@
 	load={(params) => api.units.list(params.toString())}
 	createLabel={$t('units.addUnit')}
 	createFields={fields}
-	blank={() => ({ building: '', name: '', unit_type: 'apartment', floor: '', surface_area: '', is_active: true, description: '' })}
+	blank={() => ({
+		building: '',
+		name: '',
+		unit_type: 'apartment',
+		floor: '',
+		surface_area: '',
+		is_active: true,
+		description: ''
+	})}
 	create={(v) => api.units.create(payload(v))}
 	editTitle={(u) => u.name}
 	editSubtitle={(u) => u.property_name}
 	editFields={() => fields}
-	toForm={(u) => ({ ...u, floor: u.floor ?? '', surface_area: u.surface_area ?? '', description: u.description ?? '' })}
+	toForm={(u) => ({
+		...u,
+		floor: u.floor ?? '',
+		surface_area: u.surface_area ?? '',
+		description: u.description ?? ''
+	})}
 	update={(u, v) => api.units.update(u.id, payload(v))}
 	remove={(u) => api.units.delete(u.id)}
 />

@@ -1,8 +1,9 @@
 """Deletion policy: admin-only, audited, and blocked deletes explain themselves."""
 
-import pytest
 from datetime import date
 from decimal import Decimal
+
+import pytest
 
 from audit.models import AuditAction, AuditLog
 from billing.tests.factories import InvoiceFactory

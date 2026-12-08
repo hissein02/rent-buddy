@@ -1,8 +1,9 @@
-import pytest
 from datetime import date, timedelta
 
+import pytest
+
 from tenants.models import LeaseStatus
-from tenants.services import activate_lease, terminate_lease, get_next_invoice_period_start
+from tenants.services import activate_lease, get_next_invoice_period_start, terminate_lease
 from tenants.tests.factories import LeaseFactory, UserFactory
 
 
@@ -27,7 +28,9 @@ class TestTerminateLease:
     def test_terminates_active_lease(self):
         actor = UserFactory()
         lease = LeaseFactory(status=LeaseStatus.ACTIVE, start_date=date.today())
-        terminate_lease(lease, reason="Tenant moved out", termination_date=date.today(), actor=actor)
+        terminate_lease(
+            lease, reason="Tenant moved out", termination_date=date.today(), actor=actor
+        )
         lease.refresh_from_db()
         assert lease.status == LeaseStatus.TERMINATED
         assert lease.end_date == date.today()

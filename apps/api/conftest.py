@@ -1,7 +1,9 @@
-import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+
 from rest_framework.test import APIClient
+
+import pytest
 
 User = get_user_model()
 

@@ -20,17 +20,34 @@
 				<label class="flex min-h-11 cursor-pointer items-center justify-between gap-3 sm:min-h-8">
 					<span class="font-medium">
 						{field.label}
-						{#if field.hint}<span class="block text-[13px] font-normal text-muted">{field.hint}</span>{/if}
+						{#if field.hint}<span class="block text-[13px] font-normal text-muted"
+								>{field.hint}</span
+							>{/if}
 					</span>
-					<input {id} type="checkbox" class="switch" role="switch" bind:checked={values[field.key]} />
+					<input
+						{id}
+						type="checkbox"
+						class="switch"
+						role="switch"
+						bind:checked={values[field.key]}
+					/>
 				</label>
 			{:else if field.type === 'checklist'}
 				<fieldset>
 					<legend class="label">{field.label}</legend>
 					<div class="card rows overflow-hidden">
 						{#each field.options ?? [] as option}
-							<label class="flex min-h-11 items-center gap-3 px-4 py-2 {option.disabled ? 'opacity-40' : 'cursor-pointer'}">
-								<input type="checkbox" value={option.value} bind:group={values[field.key]} disabled={option.disabled} />
+							<label
+								class="flex min-h-11 items-center gap-3 px-4 py-2 {option.disabled
+									? 'opacity-40'
+									: 'cursor-pointer'}"
+							>
+								<input
+									type="checkbox"
+									value={option.value}
+									bind:group={values[field.key]}
+									disabled={option.disabled}
+								/>
 								{option.label}
 							</label>
 						{/each}
@@ -39,15 +56,32 @@
 			{:else}
 				<label class="label" for={id}>{field.label}</label>
 				{#if field.type === 'select'}
-					<Select {id} bind:value={values[field.key]} options={field.options ?? []} label={field.label}
-						placeholder={field.placeholder} invalid={!!errors[field.key]} />
+					<Select
+						{id}
+						bind:value={values[field.key]}
+						options={field.options ?? []}
+						label={field.label}
+						placeholder={field.placeholder}
+						invalid={!!errors[field.key]}
+					/>
 				{:else if field.type === 'date'}
-					<DateField {id} bind:value={values[field.key]} label={field.label} clearable={!field.required}
-						invalid={!!errors[field.key]} />
+					<DateField
+						{id}
+						bind:value={values[field.key]}
+						label={field.label}
+						clearable={!field.required}
+						invalid={!!errors[field.key]}
+					/>
 				{:else if field.type === 'number'}
 					<NumberField {id} bind:value={values[field.key]} invalid={!!errors[field.key]} />
 				{:else if field.type === 'textarea'}
-					<textarea {id} class="input" rows="3" bind:value={values[field.key]} placeholder={field.placeholder}></textarea>
+					<textarea
+						{id}
+						class="input"
+						rows="3"
+						bind:value={values[field.key]}
+						placeholder={field.placeholder}
+					></textarea>
 				{:else}
 					<input
 						{id}

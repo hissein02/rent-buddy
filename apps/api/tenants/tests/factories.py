@@ -1,10 +1,11 @@
+from django.contrib.auth import get_user_model
+
 import factory
 from factory.django import DjangoModelFactory
-from django.contrib.auth import get_user_model
 from faker import Faker
 
 from portfolio.tests.factories import UnitFactory
-from tenants.models import Tenant, Lease, LeaseStatus, Currency
+from tenants.models import Currency, Lease, LeaseStatus, Tenant
 
 fake = Faker()
 User = get_user_model()
@@ -17,7 +18,9 @@ class TenantFactory(DjangoModelFactory):
     first_name = factory.Faker("first_name")
     last_name = factory.Faker("last_name")
     is_company = False
-    email = factory.LazyAttribute(lambda o: f"{o.first_name.lower()}.{o.last_name.lower()}@test.com")
+    email = factory.LazyAttribute(
+        lambda o: f"{o.first_name.lower()}.{o.last_name.lower()}@test.com"
+    )
     phone = factory.Faker("phone_number")
 
 

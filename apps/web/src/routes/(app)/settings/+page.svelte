@@ -15,11 +15,13 @@
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import Segmented from '$lib/ui/Segmented.svelte';
 
-	let profile = $state<Values>(untrack(() => ({
-		first_name: $currentUser?.first_name ?? '',
-		last_name: $currentUser?.last_name ?? '',
-		email: $currentUser?.email ?? ''
-	})));
+	let profile = $state<Values>(
+		untrack(() => ({
+			first_name: $currentUser?.first_name ?? '',
+			last_name: $currentUser?.last_name ?? '',
+			email: $currentUser?.email ?? ''
+		}))
+	);
 	let errors = $state<FieldErrors>({});
 	let password = $state(false);
 
@@ -55,7 +57,10 @@
 <PageHeader title={$t('nav.settings')} />
 
 <div class="max-w-4xl">
-	<SettingsSection title={$t('settings.profile')} hint="{$currentUser?.username} · {$t(`status.role.${$currentUser?.role}`)}">
+	<SettingsSection
+		title={$t('settings.profile')}
+		hint="{$currentUser?.username} · {$t(`status.role.${$currentUser?.role}`)}"
+	>
 		<form onsubmit={saveProfile}>
 			<FormFields {fields} bind:values={profile} {errors} prefix="me" />
 			<div class="mt-4 flex justify-end">
@@ -69,33 +74,56 @@
 			<div>
 				<p class="label">{$t('settings.theme')}</p>
 				<Segmented
-					bind:value={() => $currentUser?.theme ?? 'light', (v) => choose({ theme: v as Preferences['theme'] })}
+					bind:value={
+						() => $currentUser?.theme ?? 'light',
+						(v) => choose({ theme: v as Preferences['theme'] })
+					}
 					label={$t('settings.theme')}
-					options={['light', 'dark', 'system'].map((v) => ({ value: v, label: $t(`settings.themes.${v}`) }))}
+					options={['light', 'dark', 'system'].map((v) => ({
+						value: v,
+						label: $t(`settings.themes.${v}`)
+					}))}
 				/>
 			</div>
 			<div>
 				<p class="label">{$t('settings.language')}</p>
 				<Segmented
-					bind:value={() => $locale ?? 'en', (v) => choose({ language: v as Preferences['language'] })}
+					bind:value={
+						() => $locale ?? 'en', (v) => choose({ language: v as Preferences['language'] })
+					}
 					label={$t('settings.language')}
-					options={[{ value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }]}
+					options={[
+						{ value: 'en', label: 'English' },
+						{ value: 'fr', label: 'Français' }
+					]}
 				/>
 			</div>
 			<div>
 				<p class="label">{$t('settings.numbers')}</p>
 				<Segmented
-					bind:value={() => $currentUser?.number_format ?? 'us', (v) => choose({ number_format: v as Preferences['number_format'] })}
+					bind:value={
+						() => $currentUser?.number_format ?? 'us',
+						(v) => choose({ number_format: v as Preferences['number_format'] })
+					}
 					label={$t('settings.numbers')}
-					options={(['us', 'fr'] as const).map((v) => ({ value: v, label: `${$t(`settings.numberStyles.${v}`)} · ${groupNumber('1234567.89', v)}` }))}
+					options={(['us', 'fr'] as const).map((v) => ({
+						value: v,
+						label: `${$t(`settings.numberStyles.${v}`)} · ${groupNumber('1234567.89', v)}`
+					}))}
 				/>
 			</div>
 			<div>
 				<p class="label">{$t('settings.startPage')}</p>
 				<Segmented
-					bind:value={() => $currentUser?.start_page ?? 'schedule', (v) => choose({ start_page: v as Preferences['start_page'] })}
+					bind:value={
+						() => $currentUser?.start_page ?? 'schedule',
+						(v) => choose({ start_page: v as Preferences['start_page'] })
+					}
 					label={$t('settings.startPage')}
-					options={[{ value: 'schedule', label: $t('nav.schedule') }, { value: 'dashboard', label: $t('nav.dashboard') }]}
+					options={[
+						{ value: 'schedule', label: $t('nav.schedule') },
+						{ value: 'dashboard', label: $t('nav.dashboard') }
+					]}
 				/>
 			</div>
 		</div>

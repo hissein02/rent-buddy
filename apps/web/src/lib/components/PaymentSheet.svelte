@@ -79,15 +79,27 @@
 	}
 </script>
 
-<Sheet bind:open={() => !!rent, (open) => { if (!open) rent = null; }} title={shown?.title ?? ''} subtitle={shown?.subtitle ?? ''}>
+<Sheet
+	bind:open={
+		() => !!rent,
+		(open) => {
+			if (!open) rent = null;
+		}
+	}
+	title={shown?.title ?? ''}
+	subtitle={shown?.subtitle ?? ''}
+>
 	{#if shown}
 		<div class="mb-5 border-b border-line pb-4">
-			<p class="text-[13px] text-muted">{balance > 0 ? $t('ui.leftToPay') : $t('rent.status.paid')}</p>
+			<p class="text-[13px] text-muted">
+				{balance > 0 ? $t('ui.leftToPay') : $t('rent.status.paid')}
+			</p>
 			<p class="text-[32px] font-bold leading-tight tracking-tight tabular-nums">
 				{formatCurrency(balance > 0 ? balance : shown.paid, shown.currency)}
 			</p>
 			<p class="text-[13px] text-muted">
-				{$t('rent.periodStart')} {formatDate(shown.period_start)}
+				{$t('rent.periodStart')}
+				{formatDate(shown.period_start)}
 				{#if shown.paid > 0 && balance > 0}
 					· {formatCurrency(shown.paid, shown.currency)} {$t('rent.received').toLowerCase()}
 				{/if}
@@ -106,8 +118,12 @@
 				</div>
 				<div class="min-w-0">
 					<label class="label" for="pay-method">{$t('rent.method')}</label>
-					<Select id="pay-method" bind:value={method} label={$t('rent.method')}
-						options={methods.map((m) => ({ value: m, label: $t(`rent.methods.${m}`) }))} />
+					<Select
+						id="pay-method"
+						bind:value={method}
+						label={$t('rent.method')}
+						options={methods.map((m) => ({ value: m, label: $t(`rent.methods.${m}`) }))}
+					/>
 				</div>
 			</form>
 		{/if}
@@ -121,7 +137,12 @@
 	{#snippet footer()}
 		<button class="btn-secondary" onclick={() => (rent = null)}>{$t('common.close')}</button>
 		{#if balance > 0}
-			<button class="btn-primary" type="submit" form="payment-form" disabled={saving || !(Number(amount) > 0) || !date}>
+			<button
+				class="btn-primary"
+				type="submit"
+				form="payment-form"
+				disabled={saving || !(Number(amount) > 0) || !date}
+			>
 				{$t('rent.markPaid')}
 			</button>
 		{/if}

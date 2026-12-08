@@ -22,7 +22,10 @@
 	let status = $state('');
 
 	async function loadOptions() {
-		const [u, x] = await Promise.all([api.units.list('page_size=1000'), api.tenants.list('page_size=1000')]);
+		const [u, x] = await Promise.all([
+			api.units.list('page_size=1000'),
+			api.tenants.list('page_size=1000')
+		]);
 		units = u.results;
 		tenants = x.results;
 	}
@@ -33,22 +36,68 @@
 	const rent = (l: Lease) => formatCurrency(l.rent_unit_price, l.currency);
 
 	const createFields = $derived<Field[]>([
-		{ key: 'unit', label: $t('leases.unit'), type: 'select', required: true, placeholder: $t('leases.selectUnit'),
-			options: units.filter((u) => !u.is_occupied).map((u) => ({ value: u.id, label: `${u.property_name} · ${u.name}` })) },
-		{ key: 'tenant', label: $t('leases.tenant'), type: 'select', required: true, placeholder: $t('leases.selectTenant'),
-			options: tenants.map((x) => ({ value: x.id, label: x.display_name })) },
-		{ key: 'start_date', label: $t('leases.startDate'), type: 'date', required: true, half: true, hint: $t('rent.startDateHint') },
+		{
+			key: 'unit',
+			label: $t('leases.unit'),
+			type: 'select',
+			required: true,
+			placeholder: $t('leases.selectUnit'),
+			options: units
+				.filter((u) => !u.is_occupied)
+				.map((u) => ({ value: u.id, label: `${u.property_name} · ${u.name}` }))
+		},
+		{
+			key: 'tenant',
+			label: $t('leases.tenant'),
+			type: 'select',
+			required: true,
+			placeholder: $t('leases.selectTenant'),
+			options: tenants.map((x) => ({ value: x.id, label: x.display_name }))
+		},
+		{
+			key: 'start_date',
+			label: $t('leases.startDate'),
+			type: 'date',
+			required: true,
+			half: true,
+			hint: $t('rent.startDateHint')
+		},
 		{ key: 'end_date', label: $t('leases.endDate'), type: 'date', half: true },
-		{ key: 'rent_unit_price', label: $t('leases.rentAmount'), type: 'number', required: true, half: true },
-		{ key: 'billing_interval_months', label: $t('ui.paidEvery'), type: 'select', half: true,
-			options: [1, 3, 6, 12].map((n) => ({ value: n, label: $t(`rent.every.m${n}`) })) },
-		{ key: 'currency', label: $t('common.currency'), type: 'select',
-			options: [{ value: 'XAF', label: 'FCFA (XAF)' }, { value: 'EUR', label: 'Euro (EUR)' }, { value: 'USD', label: 'US Dollar (USD)' }] }
+		{
+			key: 'rent_unit_price',
+			label: $t('leases.rentAmount'),
+			type: 'number',
+			required: true,
+			half: true
+		},
+		{
+			key: 'billing_interval_months',
+			label: $t('ui.paidEvery'),
+			type: 'select',
+			half: true,
+			options: [1, 3, 6, 12].map((n) => ({ value: n, label: $t(`rent.every.m${n}`) }))
+		},
+		{
+			key: 'currency',
+			label: $t('common.currency'),
+			type: 'select',
+			options: [
+				{ value: 'XAF', label: 'FCFA (XAF)' },
+				{ value: 'EUR', label: 'Euro (EUR)' },
+				{ value: 'USD', label: 'US Dollar (USD)' }
+			]
+		}
 	]);
 
 	const editFields: Field[] = $derived([
 		{ key: 'end_date', label: $t('leases.endDate'), type: 'date', half: true },
-		{ key: 'rent_unit_price', label: $t('leases.rentAmount'), type: 'number', required: true, half: true }
+		{
+			key: 'rent_unit_price',
+			label: $t('leases.rentAmount'),
+			type: 'number',
+			required: true,
+			half: true
+		}
 	]);
 
 	async function create(v: Values) {
@@ -68,7 +117,10 @@
 		if (!blocked || $currentUser?.role !== 'admin') return false;
 		const plan = await api.leases.deletionPreview(lease.id);
 		const list = Object.entries(plan.will_delete)
-			.map(([key, n]) => `${n} ${$t(`entities.${key.replace(/ /g, '_')}_${n === 1 ? 'one' : 'other'}`)}`)
+			.map(
+				([key, n]) =>
+					`${n} ${$t(`entities.${key.replace(/ /g, '_')}_${n === 1 ? 'one' : 'other'}`)}`
+			)
 			.join(', ');
 		const ok = await confirmAction({
 			title: $t('leases.forceDeleteTitle'),
@@ -85,12 +137,41 @@
 	const columns = $derived<Column<Lease>[]>([
 		{ id: 'tenant', header: $t('leases.tenant'), value: (l) => l.tenant_name },
 		{ id: 'unit', header: $t('leases.unit'), value: (l) => l.unit_name },
-		{ id: 'start', header: $t('leases.startDate'), value: (l) => formatDate(l.start_date), sort: 'start_date', nowrap: true },
-		{ id: 'end', header: $t('leases.endDate'), value: (l) => formatDate(l.end_date), sort: 'end_date', nowrap: true },
-		{ id: 'rent', header: $t('leases.rentAmount'), value: rent, sort: 'rent_unit_price', align: 'right', nowrap: true },
-		{ id: 'status', header: $t('common.status'), value: statusName, tone: (l) => leaseTone[l.status] }
+		{
+			id: 'start',
+			header: $t('leases.startDate'),
+			value: (l) => formatDate(l.start_date),
+			sort: 'start_date',
+			nowrap: true
+		},
+		{
+			id: 'end',
+			header: $t('leases.endDate'),
+			value: (l) => formatDate(l.end_date),
+			sort: 'end_date',
+			nowrap: true
+		},
+		{
+			id: 'rent',
+			header: $t('leases.rentAmount'),
+			value: rent,
+			sort: 'rent_unit_price',
+			align: 'right',
+			nowrap: true
+		},
+		{
+			id: 'status',
+			header: $t('common.status'),
+			value: statusName,
+			tone: (l) => leaseTone[l.status]
+		}
 	]);
-	const compact = $derived<Compact<Lease>>({ title: (l) => l.tenant_name, subtitle: (l) => l.unit_name, trailing: rent, badge: (l) => ({ label: statusName(l), tone: leaseTone[l.status] }) });
+	const compact = $derived<Compact<Lease>>({
+		title: (l) => l.tenant_name,
+		subtitle: (l) => l.unit_name,
+		trailing: rent,
+		badge: (l) => ({ label: statusName(l), tone: leaseTone[l.status] })
+	});
 </script>
 
 <ResourcePage
@@ -103,7 +184,15 @@
 	load={(params) => api.leases.list(params.toString())}
 	createLabel={$t('leases.addLease')}
 	{createFields}
-	blank={() => ({ unit: '', tenant: '', start_date: '', end_date: '', rent_unit_price: '', billing_interval_months: 1, currency: 'XAF' })}
+	blank={() => ({
+		unit: '',
+		tenant: '',
+		start_date: '',
+		end_date: '',
+		rent_unit_price: '',
+		billing_interval_months: 1,
+		currency: 'XAF'
+	})}
 	{create}
 	editTitle={(l) => l.tenant_name}
 	editSubtitle={(l) => l.unit_name}
@@ -119,7 +208,10 @@
 			tabs
 			bind:value={status}
 			label={$t('common.status')}
-			options={[{ value: '', label: $t('common.all') }, ...statuses.map((s) => ({ value: s, label: $t(`status.lease.${s}`) }))]}
+			options={[
+				{ value: '', label: $t('common.all') },
+				...statuses.map((s) => ({ value: s, label: $t(`status.lease.${s}`) }))
+			]}
 		/>
 	{/snippet}
 	{#snippet details(lease)}
@@ -137,11 +229,19 @@
 				<dd>{$t(`rent.every.m${lease.billing_interval_months}`)}</dd>
 			</div>
 		</dl>
-		{#if lease.notes}<p class="mb-4 whitespace-pre-wrap text-[13px] text-muted">{lease.notes}</p>{/if}
+		{#if lease.notes}<p class="mb-4 whitespace-pre-wrap text-[13px] text-muted">
+				{lease.notes}
+			</p>{/if}
 	{/snippet}
 	{#snippet extra(lease, done)}
 		{#key lease.id}
-			<LeaseActions {lease} done={async () => { await done(); await loadOptions(); }} />
+			<LeaseActions
+				{lease}
+				done={async () => {
+					await done();
+					await loadOptions();
+				}}
+			/>
 			<NotesPanel lease={lease.id} />
 		{/key}
 	{/snippet}

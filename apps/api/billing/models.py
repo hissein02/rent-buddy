@@ -1,4 +1,5 @@
 """Rent due (Invoice), money received (Payment) and which pays what (Allocation)."""
+
 from decimal import Decimal
 
 from django.conf import settings
@@ -43,8 +44,11 @@ class Invoice(models.Model):
     )
     void_reason = models.TextField(blank=True)
     voided_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, blank=True,
-        on_delete=models.SET_NULL, related_name="voided_invoices",
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="voided_invoices",
     )
     voided_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(
@@ -60,12 +64,12 @@ class Invoice(models.Model):
             models.Index(fields=["lease", "period_start"]),
         ]
 
+    def __str__(self):
+        return f"Rent of {self.period_start} for lease #{self.lease_id}"
+
     @property
     def balance(self):
         return self.total_amount - self.paid_amount
-
-    def __str__(self):
-        return f"Rent of {self.period_start} for lease #{self.lease_id}"
 
 
 class Payment(models.Model):
@@ -117,27 +121,24 @@ class Payment(models.Model):
             models.Index(fields=["payment_date"]),
         ]
 
+    def __str__(self):
+        return f"Payment #{self.pk} - {self.amount} {self.currency} ({self.payment_date})"
+
     @property
     def allocated_amount(self):
-        return (
-            self.allocations.filter(
-                invoice__status__in=[
-                    InvoiceStatus.ISSUED,
-                    InvoiceStatus.PARTIALLY_PAID,
-                    InvoiceStatus.PAID,
-                ]
-            ).aggregate(total=models.Sum("amount"))["total"]
-            or Decimal("0")
-        )
+        return self.allocations.filter(
+            invoice__status__in=[
+                InvoiceStatus.ISSUED,
+                InvoiceStatus.PARTIALLY_PAID,
+                InvoiceStatus.PAID,
+            ]
+        ).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
 
     @property
     def unallocated_amount(self):
         if self.status == PaymentStatus.VOID:
             return Decimal("0")
         return self.amount - self.allocated_amount
-
-    def __str__(self):
-        return f"Payment #{self.pk} - {self.amount} {self.currency} ({self.payment_date})"
 
 
 class Allocation(models.Model):

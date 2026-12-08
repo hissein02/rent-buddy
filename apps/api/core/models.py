@@ -56,7 +56,9 @@ class User(AbstractUser):
     # A blank language means "whatever the sign-in page was set to".
     language = models.CharField(max_length=2, choices=Language.choices, blank=True, default="")
     theme = models.CharField(max_length=6, choices=Theme.choices, default=Theme.LIGHT)
-    start_page = models.CharField(max_length=10, choices=StartPage.choices, default=StartPage.SCHEDULE)
+    start_page = models.CharField(
+        max_length=10, choices=StartPage.choices, default=StartPage.SCHEDULE
+    )
     number_format = models.CharField(
         max_length=2, choices=NumberFormat.choices, default=NumberFormat.US
     )

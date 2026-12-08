@@ -9,8 +9,14 @@ class AuditLogAdmin(admin.ModelAdmin):
     list_filter = ("action", "object_type")
     search_fields = ("object_type", "object_id", "object_repr", "actor__username")
     readonly_fields = (
-        "actor", "action", "object_type", "object_id", "object_repr",
-        "snapshot_json", "reason", "created_at",
+        "actor",
+        "action",
+        "object_type",
+        "object_id",
+        "object_repr",
+        "snapshot_json",
+        "reason",
+        "created_at",
     )
     ordering = ("-created_at",)
 

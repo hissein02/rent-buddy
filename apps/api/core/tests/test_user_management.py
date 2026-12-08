@@ -1,6 +1,8 @@
-import pytest
 from django.contrib.auth import get_user_model
+
 from rest_framework.test import APIClient
+
+import pytest
 
 from notes.models import Note
 from portfolio.models import Owner, Property
@@ -39,17 +41,24 @@ def test_every_role_can_change_its_own_password(role):
     here.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
     assert here.get(f"{API}/auth/me/").status_code == 200
     assert elsewhere.get(f"{API}/auth/me/").status_code == 401
-    refresh = APIClient().post(f"{API}/auth/token/refresh/", {"refresh": elsewhere.tokens["refresh"]})
+    refresh = APIClient().post(
+        f"{API}/auth/token/refresh/", {"refresh": elsewhere.tokens["refresh"]}
+    )
     assert refresh.status_code == 401
 
 
-@pytest.mark.parametrize("body", [
-    {"old_password": "wrong", "new_password": "brandnewpassword"},
-    {"old_password": "startpassword", "new_password": "short"},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"old_password": "wrong", "new_password": "brandnewpassword"},
+        {"old_password": "startpassword", "new_password": "short"},
+    ],
+)
 def test_own_password_change_is_checked(body):
     make("me", "standard")
-    assert login("me", "startpassword").post(f"{API}/auth/change-password/", body).status_code == 400
+    assert (
+        login("me", "startpassword").post(f"{API}/auth/change-password/", body).status_code == 400
+    )
     assert login("me", "startpassword").login_status == 200
 
 
@@ -58,7 +67,10 @@ def test_admin_reset_ends_the_other_persons_sessions():
     target = make("them", "standard")
     theirs = login("them", "startpassword")
     url = f"{API}/users/{target.pk}/set-password/"
-    assert login("boss", "startpassword").post(url, {"new_password": "resetpassword"}).status_code == 200
+    assert (
+        login("boss", "startpassword").post(url, {"new_password": "resetpassword"}).status_code
+        == 200
+    )
     assert theirs.get(f"{API}/auth/me/").status_code == 401
     refresh = APIClient().post(f"{API}/auth/token/refresh/", {"refresh": theirs.tokens["refresh"]})
     assert refresh.status_code == 401
@@ -71,7 +83,12 @@ def test_only_admins_manage_users(role):
     other = make("them", "standard")
     me = login("me", "startpassword")
     assert me.get(f"{API}/users/").status_code == 403
-    assert me.post(f"{API}/users/{other.pk}/set-password/", {"new_password": "hijackedpass"}).status_code == 403
+    assert (
+        me.post(
+            f"{API}/users/{other.pk}/set-password/", {"new_password": "hijackedpass"}
+        ).status_code
+        == 403
+    )
     assert me.patch(f"{API}/users/{other.pk}/", {"role": "admin"}).status_code == 403
 
 
@@ -81,7 +98,12 @@ def test_admin_creates_an_owner_login_linked_to_owner_records():
     admin = login("boss", "startpassword")
     created = admin.post(
         f"{API}/users/",
-        {"username": "aunt", "password": "auntpassword", "role": "standard", "owner_ids": [mine.pk]},
+        {
+            "username": "aunt",
+            "password": "auntpassword",
+            "role": "standard",
+            "owner_ids": [mine.pk],
+        },
         format="json",
     )
     assert created.status_code == 201, created.data
@@ -90,7 +112,12 @@ def test_admin_creates_an_owner_login_linked_to_owner_records():
     # A record already linked cannot be silently taken over.
     taken = admin.post(
         f"{API}/users/",
-        {"username": "uncle", "password": "unclepassword", "role": "standard", "owner_ids": [mine.pk]},
+        {
+            "username": "uncle",
+            "password": "unclepassword",
+            "role": "standard",
+            "owner_ids": [mine.pk],
+        },
         format="json",
     )
     assert taken.status_code == 400
@@ -109,7 +136,12 @@ def test_the_background_system_account_is_not_manageable():
     admin = login("boss", "startpassword")
     assert "system" not in [u["username"] for u in admin.get(f"{API}/users/").data["results"]]
     assert admin.patch(f"{API}/users/{system.pk}/", {"is_active": True}).status_code == 404
-    assert admin.post(f"{API}/users/{system.pk}/set-password/", {"new_password": "takeoverpass"}).status_code == 404
+    assert (
+        admin.post(
+            f"{API}/users/{system.pk}/set-password/", {"new_password": "takeoverpass"}
+        ).status_code
+        == 404
+    )
 
 
 def test_a_superuser_made_on_the_command_line_is_an_admin():
@@ -146,7 +178,10 @@ def test_deleting_an_account_with_history_keeps_the_history():
     assert login("them", "startpassword").login_status == 401
     # Gone for good: cannot be edited back to life, and the name is free again.
     assert admin.patch(f"{API}/users/{target.pk}/", {"is_active": True}).status_code == 404
-    assert admin.post(f"{API}/users/", {"username": "them", "password": "anotherpassword"}).status_code == 201
+    assert (
+        admin.post(f"{API}/users/", {"username": "them", "password": "anotherpassword"}).status_code
+        == 201
+    )
 
 
 def test_who_cannot_be_deleted():
@@ -161,7 +196,9 @@ def test_there_are_only_two_roles():
     make("boss", "admin")
     admin = login("boss", "startpassword")
     for role in ["manager", "accountant", "agent", "read_only"]:
-        response = admin.post(f"{API}/users/", {"username": role, "password": "longpassword", "role": role})
+        response = admin.post(
+            f"{API}/users/", {"username": role, "password": "longpassword", "role": role}
+        )
         assert response.status_code == 400, role
     created = admin.post(f"{API}/users/", {"username": "plain", "password": "longpassword"})
     assert created.data["role"] == "standard"

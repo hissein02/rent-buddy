@@ -4,18 +4,17 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('audit', '0002_initial'),
+        ("audit", "0002_initial"),
     ]
 
     operations = [
         migrations.RemoveField(
-            model_name='auditlog',
-            name='ip_address',
+            model_name="auditlog",
+            name="ip_address",
         ),
         migrations.RemoveField(
-            model_name='auditlog',
-            name='user_agent',
+            model_name="auditlog",
+            name="user_agent",
         ),
     ]

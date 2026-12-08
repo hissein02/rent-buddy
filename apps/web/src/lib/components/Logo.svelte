@@ -16,6 +16,18 @@
 	</span>
 {:else}
 	<!-- Dark lettering on light backgrounds, light lettering on dark ones. -->
-	<img src="/brand/logo-dark.png" alt="Rent Buddy" width="640" height="267" class="logo-for-light {size} w-auto" />
-	<img src="/brand/logo-light.png" alt="Rent Buddy" width="640" height="267" class="logo-for-dark {size} w-auto" />
+	<img
+		src="/brand/logo-dark.png"
+		alt="Rent Buddy"
+		width="640"
+		height="267"
+		class="logo-for-light {size} w-auto"
+	/>
+	<img
+		src="/brand/logo-light.png"
+		alt="Rent Buddy"
+		width="640"
+		height="267"
+		class="logo-for-dark {size} w-auto"
+	/>
 {/if}

@@ -8,7 +8,9 @@ class CompanyInfo(models.Model):
         max_length=100, default="Rent Buddy", help_text="Shown in the sidebar and browser title"
     )
     logo = models.FileField(
-        upload_to="company/", blank=True, default="",
+        upload_to="company/",
+        blank=True,
+        default="",
         help_text="PNG, JPG, WEBP or SVG, 2 MB at most.",
     )
     updated_at = models.DateTimeField(auto_now=True)

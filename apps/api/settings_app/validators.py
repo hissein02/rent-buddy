@@ -18,8 +18,7 @@ def validate_logo(file):
     ext = os.path.splitext(file.name)[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise ValidationError(
-            f"Unsupported file type '{ext}'. "
-            f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
+            f"Unsupported file type '{ext}'. " f"Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS))}"
         )
 
     # 3. For raster images, validate with Pillow
@@ -40,8 +39,8 @@ def validate_logo(file):
             file.seek(0)
         except ValidationError:
             raise
-        except Exception:
-            raise ValidationError("Invalid or corrupt image file.")
+        except Exception as error:
+            raise ValidationError("Invalid or corrupt image file.") from error
     else:
         # For SVG, basic content-type sniffing
         content_start = file.read(512)

@@ -169,7 +169,8 @@ export interface DashboardKPI {
 }
 
 // Payment Schedule types
-export type PeriodStatus = 'paid' | 'partially_paid' | 'overdue' | 'issued' | 'future' | 'void' | 'no_lease';
+export type PeriodStatus =
+	'paid' | 'partially_paid' | 'overdue' | 'issued' | 'future' | 'void' | 'no_lease';
 
 export interface SchedulePeriod {
 	month: string;

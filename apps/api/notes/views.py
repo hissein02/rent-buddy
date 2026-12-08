@@ -1,10 +1,12 @@
 from django.db.models import Q
+
 from rest_framework import viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 
 from core.mixins import AuditedDestroyMixin
 from core.scoping import is_standard
+
 from .models import Note
 from .serializers import NoteSerializer
 

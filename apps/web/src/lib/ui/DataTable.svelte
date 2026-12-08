@@ -1,5 +1,10 @@
 <script lang="ts" generics="T extends { id: number }">
-	import { createTable, getCoreRowModel, type ColumnDef, type SortingState } from '@tanstack/table-core';
+	import {
+		createTable,
+		getCoreRowModel,
+		type ColumnDef,
+		type SortingState
+	} from '@tanstack/table-core';
 	import { ArrowDown, ArrowUp, ChevronRight } from '@lucide/svelte';
 	import Badge from './Badge.svelte';
 	import type { Column, Compact } from './table';
@@ -47,7 +52,10 @@
 			onStateChange: () => {},
 			renderFallbackValue: ''
 		});
-		instance.setOptions((options) => ({ ...options, state: { ...instance.initialState, sorting } }));
+		instance.setOptions((options) => ({
+			...options,
+			state: { ...instance.initialState, sorting }
+		}));
 		return instance;
 	});
 
@@ -67,13 +75,21 @@
 					{@const column = meta(header.column.columnDef.meta)}
 					{@const direction = header.column.getIsSorted()}
 					<th
-						class="px-3 py-2 text-xs font-semibold text-muted first:pl-5 last:pr-5 {column.align === 'right' ? 'text-right' : 'text-left'}"
+						class="px-3 py-2 text-xs font-semibold text-muted first:pl-5 last:pr-5 {column.align ===
+						'right'
+							? 'text-right'
+							: 'text-left'}"
 						aria-sort={direction ? (direction === 'asc' ? 'ascending' : 'descending') : undefined}
 					>
 						{#if column.sort}
-							<button class="inline-flex items-center gap-1 hover:text-ink" onclick={() => toggle(column)}>
+							<button
+								class="inline-flex items-center gap-1 hover:text-ink"
+								onclick={() => toggle(column)}
+							>
 								{column.header}
-								{#if direction === 'asc'}<ArrowUp size={13} />{:else if direction === 'desc'}<ArrowDown size={13} />{/if}
+								{#if direction === 'asc'}<ArrowUp
+										size={13}
+									/>{:else if direction === 'desc'}<ArrowDown size={13} />{/if}
 							</button>
 						{:else}
 							{column.header}
@@ -94,7 +110,11 @@
 				{#each row.getVisibleCells() as cell, index}
 					{@const column = meta(cell.column.columnDef.meta)}
 					<td
-						class="px-3 py-2.5 first:pl-5 last:pr-5 {column.align === 'right' ? 'text-right tabular-nums' : ''} {column.nowrap ? 'whitespace-nowrap' : ''} {index === 0 ? 'font-medium' : 'text-muted'}"
+						class="px-3 py-2.5 first:pl-5 last:pr-5 {column.align === 'right'
+							? 'text-right tabular-nums'
+							: ''} {column.nowrap ? 'whitespace-nowrap' : ''} {index === 0
+							? 'font-medium'
+							: 'text-muted'}"
 					>
 						{#if column.tone}
 							<Badge label={column.value(row.original)} tone={column.tone(row.original)} />
@@ -118,7 +138,8 @@
 					<span class="block truncate text-[13px] text-muted">{compact.subtitle(row)}</span>
 				</span>
 				<span class="flex shrink-0 flex-col items-end gap-1">
-					{#if compact.trailing}<span class="text-sm tabular-nums">{compact.trailing(row)}</span>{/if}
+					{#if compact.trailing}<span class="text-sm tabular-nums">{compact.trailing(row)}</span
+						>{/if}
 					{#if badge}<Badge label={badge.label} tone={badge.tone} />{/if}
 				</span>
 				<ChevronRight size={16} class="shrink-0 text-muted/60" />

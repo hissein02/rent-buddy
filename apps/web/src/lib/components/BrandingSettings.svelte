@@ -56,10 +56,21 @@
 	</span>
 	<label class="btn-secondary cursor-pointer">
 		{$t('common.upload')}
-		<input type="file" class="sr-only" accept="image/png,image/jpeg,image/svg+xml" onchange={upload} disabled={busy} />
+		<input
+			type="file"
+			class="sr-only"
+			accept="image/png,image/jpeg,image/svg+xml"
+			onchange={upload}
+			disabled={busy}
+		/>
 	</label>
 	{#if $brand?.logo_url}
-		<button type="button" class="btn-danger-plain" onclick={() => run(api.company.deleteLogo)} disabled={busy}>{$t('common.remove')}</button>
+		<button
+			type="button"
+			class="btn-danger-plain"
+			onclick={() => run(api.company.deleteLogo)}
+			disabled={busy}>{$t('common.remove')}</button
+		>
 	{/if}
 </div>
 {#if error}<p role="alert" class="mt-2 text-[13px] text-bad">{error}</p>{/if}

@@ -49,14 +49,20 @@ def test_editing_the_amount_updates_what_is_owed(world):  # noqa: F811
     payment.refresh_from_db()
     invoice.refresh_from_db()
     assert (payment.amount, payment.payment_date, payment.payment_method) == (
-        Decimal("400"), date(2026, 1, 15), "bank_transfer",
+        Decimal("400"),
+        date(2026, 1, 15),
+        "bank_transfer",
     )
     assert (invoice.paid_amount, invoice.status) == (Decimal("400"), InvoiceStatus.PARTIALLY_PAID)
     # And back up to the full rent.
     world["admin"].patch(f"{URL}{payment.pk}/", {"amount": "1000"})
     invoice.refresh_from_db()
     assert invoice.status == InvoiceStatus.PAID
-    entry = AuditLog.objects.filter(action=AuditAction.UPDATE, object_type="Payment").order_by("pk").last()
+    entry = (
+        AuditLog.objects.filter(action=AuditAction.UPDATE, object_type="Payment")
+        .order_by("pk")
+        .last()
+    )
     assert entry.snapshot_json["amount"] == "400.00"
 
 

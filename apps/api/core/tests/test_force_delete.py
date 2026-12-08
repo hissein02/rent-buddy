@@ -1,7 +1,8 @@
 """The escape hatch: cascading lease delete for test data and mistaken entries."""
 
-import pytest
 from decimal import Decimal
+
+import pytest
 
 from audit.models import AuditAction, AuditLog
 from billing.models import Allocation, Invoice, Payment
@@ -38,7 +39,9 @@ class TestDeletionPreview:
 
         assert res.status_code == 200
         assert res.data["will_delete"] == {
-            "invoice": 1, "payment": 1, "allocation": 1,
+            "invoice": 1,
+            "payment": 1,
+            "allocation": 1,
         }
         assert res.data["total"] == 3
 
@@ -48,9 +51,7 @@ class TestDeletionPreview:
         assert Lease.objects.filter(pk=loaded_lease.pk).exists()
         assert Invoice.objects.filter(lease=loaded_lease).count() == 1
 
-    @pytest.mark.parametrize(
-        "client_name", ["standard_client"]
-    )
+    @pytest.mark.parametrize("client_name", ["standard_client"])
     def test_preview_is_admin_only(self, request, client_name, loaded_lease):
         client = request.getfixturevalue(client_name)
         res = client.get(f"/api/v1/leases/{loaded_lease.pk}/deletion-preview/")
@@ -79,9 +80,7 @@ class TestForceDelete:
         assert res.status_code == 400
         assert Lease.objects.filter(pk=loaded_lease.pk).exists()
 
-    @pytest.mark.parametrize(
-        "client_name", ["standard_client"]
-    )
+    @pytest.mark.parametrize("client_name", ["standard_client"])
     def test_force_delete_is_admin_only(self, request, client_name, loaded_lease):
         client = request.getfixturevalue(client_name)
         res = client.delete(

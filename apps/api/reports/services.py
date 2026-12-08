@@ -1,9 +1,11 @@
 """The payment schedule: recorded rent plus the periods still to come, by property."""
+
 from datetime import date, timedelta
 from decimal import Decimal
 
-from dateutil.relativedelta import relativedelta
 from django.db.models import Q
+
+from dateutil.relativedelta import relativedelta
 
 from billing.models import Invoice, InvoiceStatus
 from core.scoping import scope_leases
@@ -85,7 +87,7 @@ def compute_payment_schedule(
         )
 
         periods = {}
-        for period_start, period_end in _iter_billing_periods(lease, window_start, window_end):
+        for period_start, _end in _iter_billing_periods(lease, window_start, window_end):
             month = _get_month_key(period_start)
             if month in periods:
                 continue
@@ -108,18 +110,25 @@ def compute_payment_schedule(
                 "period_start": period_start.isoformat(),
             }
 
-        empty = {"status": "no_lease", "amount": None, "paid": None,
-                 "invoice_id": None, "period_start": None}
+        empty = {
+            "status": "no_lease",
+            "amount": None,
+            "paid": None,
+            "invoice_id": None,
+            "period_start": None,
+        }
         for month in months:
             periods.setdefault(month, {"month": month, **empty})
 
-        entry["units"].append({
-            "unit_name": lease.unit.name,
-            "tenant_name": lease.tenant.display_name,
-            "currency": lease.currency,
-            "lease_id": lease.id,
-            "periods": [periods[m] for m in sorted(periods)],
-        })
+        entry["units"].append(
+            {
+                "unit_name": lease.unit.name,
+                "tenant_name": lease.tenant.display_name,
+                "currency": lease.currency,
+                "lease_id": lease.id,
+                "periods": [periods[m] for m in sorted(periods)],
+            }
+        )
 
     ordered = sorted(properties.values(), key=lambda p: p["name"])
     for entry in ordered:

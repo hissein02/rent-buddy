@@ -18,7 +18,7 @@ def post_payment(
     actor,
 ) -> Payment:
     """Post a new payment against a lease."""
-    from audit.models import AuditLog, AuditAction
+    from audit.models import AuditAction, AuditLog
 
     if amount <= 0:
         raise ValueError("Payment amount must be positive.")
@@ -52,7 +52,7 @@ def void_payment(payment: Payment, reason: str, actor) -> Payment:
     Void a payment. This reverses all allocations: invoice paid_amounts are reduced
     and invoice statuses are recalculated.
     """
-    from audit.models import AuditLog, AuditAction
+    from audit.models import AuditAction, AuditLog
     from billing.services.allocation_service import _recalculate_invoice_status
 
     if payment.status == PaymentStatus.VOID:
@@ -72,7 +72,9 @@ def void_payment(payment: Payment, reason: str, actor) -> Payment:
         payment.void_reason = reason
         payment.voided_by = actor
         payment.voided_at = timezone.now()
-        payment.save(update_fields=["status", "void_reason", "voided_by", "voided_at", "updated_at"])
+        payment.save(
+            update_fields=["status", "void_reason", "voided_by", "voided_at", "updated_at"]
+        )
 
         AuditLog.objects.create(
             actor=actor,
@@ -88,7 +90,7 @@ def void_payment(payment: Payment, reason: str, actor) -> Payment:
 
 def hard_delete_payment(payment: Payment, reason: str, actor) -> None:
     """Delete a payment, keeping a snapshot in the audit log."""
-    from audit.models import AuditLog, AuditAction
+    from audit.models import AuditAction, AuditLog
 
     with transaction.atomic():
         snapshot = {

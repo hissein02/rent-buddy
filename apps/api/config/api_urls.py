@@ -1,4 +1,5 @@
-from django.urls import path, include
+from django.urls import include, path
+
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from core.views import ChangePasswordView, LoginView, LogoutView, MeView

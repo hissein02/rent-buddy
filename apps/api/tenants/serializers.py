@@ -1,7 +1,8 @@
 from rest_framework import serializers
 
 from core.scoping import ScopedRelationsMixin, scope_tenants, scope_units
-from .models import Tenant, Lease
+
+from .models import Lease, Tenant
 
 
 class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
@@ -12,9 +13,19 @@ class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     class Meta:
         model = Tenant
         fields = [
-            "id", "first_name", "last_name", "company_name", "is_company",
-            "email", "phone", "id_number", "address", "notes",
-            "display_name", "created_at", "updated_at",
+            "id",
+            "first_name",
+            "last_name",
+            "company_name",
+            "is_company",
+            "email",
+            "phone",
+            "id_number",
+            "address",
+            "notes",
+            "display_name",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
@@ -33,10 +44,21 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     class Meta:
         model = Lease
         fields = [
-            "id", "unit", "unit_name", "tenant", "tenant_name",
-            "status", "start_date", "end_date",
-            "rent_unit_price", "currency", "billing_interval_months",
-            "notes", "created_by", "created_at", "updated_at",
+            "id",
+            "unit",
+            "unit_name",
+            "tenant",
+            "tenant_name",
+            "status",
+            "start_date",
+            "end_date",
+            "rent_unit_price",
+            "currency",
+            "billing_interval_months",
+            "notes",
+            "created_by",
+            "created_at",
+            "updated_at",
         ]
         read_only_fields = ["id", "status", "created_by", "created_at", "updated_at"]
 
@@ -44,7 +66,9 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
-            raise serializers.ValidationError({"end_date": "The end date is before the start date."})
+            raise serializers.ValidationError(
+                {"end_date": "The end date is before the start date."}
+            )
         return attrs
 
     def create(self, validated_data):

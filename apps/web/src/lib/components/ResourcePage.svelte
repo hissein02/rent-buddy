@@ -10,7 +10,13 @@
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import Sheet from '$lib/ui/Sheet.svelte';
 	import Skeleton from '$lib/ui/Skeleton.svelte';
-	import { missingRequired, readErrors, type Field, type FieldErrors, type Values } from '$lib/ui/forms';
+	import {
+		missingRequired,
+		readErrors,
+		type Field,
+		type FieldErrors,
+		type Values
+	} from '$lib/ui/forms';
 	import type { Column, Compact } from '$lib/ui/table';
 
 	/** The list-and-panel screen every kind of record shares. */
@@ -93,7 +99,8 @@
 	// "Required" goes away as soon as the field is filled in.
 	$effect(() => {
 		for (const key of Object.keys(errors)) {
-			if (errors[key] === $t('common.required') && String(values[key] ?? '').trim() !== '') delete errors[key];
+			if (errors[key] === $t('common.required') && String(values[key] ?? '').trim() !== '')
+				delete errors[key];
 		}
 	});
 	const pages = $derived(Math.max(1, Math.ceil(count / PAGE_SIZE)));
@@ -207,8 +214,16 @@
 		{#if searchable}
 			<label class="relative block w-full sm:w-72">
 				<span class="sr-only">{$t('common.search')}</span>
-				<Search size={16} class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-				<input class="input !pl-9" type="search" placeholder={$t('common.search')} bind:value={search} />
+				<Search
+					size={16}
+					class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+				/>
+				<input
+					class="input !pl-9"
+					type="search"
+					placeholder={$t('common.search')}
+					bind:value={search}
+				/>
 			</label>
 		{/if}
 		{@render filters?.()}
@@ -231,11 +246,21 @@
 
 {#if pages > 1}
 	<nav class="mt-4 flex items-center justify-center gap-3 text-sm text-muted">
-		<button class="btn-icon" disabled={page === 1} onclick={() => page--} aria-label={$t('pagination.previous')}>
+		<button
+			class="btn-icon"
+			disabled={page === 1}
+			onclick={() => page--}
+			aria-label={$t('pagination.previous')}
+		>
 			<ChevronLeft size={18} />
 		</button>
 		<span class="tabular-nums">{page} / {pages}</span>
-		<button class="btn-icon" disabled={page === pages} onclick={() => page++} aria-label={$t('pagination.next')}>
+		<button
+			class="btn-icon"
+			disabled={page === pages}
+			onclick={() => page++}
+			aria-label={$t('pagination.next')}
+		>
 			<ChevronRight size={18} />
 		</button>
 	</nav>

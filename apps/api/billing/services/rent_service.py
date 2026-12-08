@@ -1,4 +1,5 @@
 """One-click rent tracking: record, correct, undo and delete rent payments."""
+
 from datetime import date
 from decimal import Decimal
 
@@ -6,7 +7,6 @@ from django.db import transaction
 
 from audit.models import AuditAction, AuditLog
 from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
-from core.models import format_number
 from billing.services.allocation_service import (
     _recalculate_invoice_status,
     allocate,
@@ -14,6 +14,7 @@ from billing.services.allocation_service import (
 )
 from billing.services.invoice_service import generate_invoice
 from billing.services.payment_service import hard_delete_payment, post_payment, void_payment
+from core.models import format_number
 from tenants.models import Lease
 
 
@@ -38,8 +39,9 @@ def get_or_create_rent_due(lease: Lease, period_start: date, actor) -> Invoice:
                 return invoice
 
 
-def mark_paid(invoice: Invoice, actor, payment_date: date, payment_method: str,
-              amount: Decimal | None = None):
+def mark_paid(
+    invoice: Invoice, actor, payment_date: date, payment_method: str, amount: Decimal | None = None
+):
     """Record money received for a rent period (the whole balance by default)."""
     with transaction.atomic():
         invoice = Invoice.objects.select_for_update().get(pk=invoice.pk)
@@ -51,9 +53,13 @@ def mark_paid(invoice: Invoice, actor, payment_date: date, payment_method: str,
         if amount > invoice.balance:
             raise ValueError("The amount is more than what is left to pay.")
         payment = post_payment(
-            lease=invoice.lease, amount=amount, currency=invoice.currency,
-            payment_date=payment_date, payment_method=payment_method,
-            notes="", actor=actor,
+            lease=invoice.lease,
+            amount=amount,
+            currency=invoice.currency,
+            payment_date=payment_date,
+            payment_method=payment_method,
+            notes="",
+            actor=actor,
         )
         allocate(payment, invoice, amount, actor)
     return payment
@@ -106,7 +112,9 @@ def update_payment(payment: Payment, changes: dict, actor) -> Payment:
         if amount is not None and amount != payment.amount:
             ceiling = amount_ceiling(payment)
             if ceiling is None:
-                raise ValueError("This payment covers several periods; delete it and record it again.")
+                raise ValueError(
+                    "This payment covers several periods; delete it and record it again."
+                )
             if amount > ceiling:
                 limit = format_number(ceiling, actor.number_format)
                 raise ValueError(f"The amount cannot be more than {limit} for that period.")

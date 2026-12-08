@@ -26,7 +26,11 @@
 </script>
 
 {#if lease.status === 'draft'}
-	<button type="button" class="btn-primary mt-4 w-full" onclick={() => run(() => api.leases.activate(lease.id), $t('leases.activated'))}>
+	<button
+		type="button"
+		class="btn-primary mt-4 w-full"
+		onclick={() => run(() => api.leases.activate(lease.id), $t('leases.activated'))}
+	>
 		{$t('leases.activate')}
 	</button>
 {:else if lease.status === 'active'}
@@ -45,13 +49,20 @@
 				<input id="end-reason" class="input" bind:value={reason} />
 			</div>
 			<div class="flex justify-end gap-2">
-				<button type="button" class="btn-secondary" onclick={() => (ending = false)}>{$t('common.cancel')}</button>
+				<button type="button" class="btn-secondary" onclick={() => (ending = false)}
+					>{$t('common.cancel')}</button
+				>
 				<button
 					type="button"
 					class="btn-danger"
 					disabled={!reason.trim() || !date}
-					onclick={() => run(() => api.leases.terminate(lease.id, { termination_date: date, reason: reason.trim() }), $t('leases.terminated'))}
-				>{$t('ui.endLease')}</button>
+					onclick={() =>
+						run(
+							() =>
+								api.leases.terminate(lease.id, { termination_date: date, reason: reason.trim() }),
+							$t('leases.terminated')
+						)}>{$t('ui.endLease')}</button
+				>
 			</div>
 		</div>
 	{/if}

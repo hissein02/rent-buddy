@@ -2,6 +2,7 @@
 Seed command: python manage.py seed_data
 Creates demo data for development: 2 owners, 3 properties, 10 units, 5 tenants, 5 active leases.
 """
+
 import random
 from datetime import date
 from decimal import Decimal
@@ -22,10 +23,10 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options["flush"]:
             self.stdout.write("Flushing data...")
-            from billing.models import Allocation, Payment, Invoice
-            from tenants.models import Lease, Tenant
-            from portfolio.models import Unit, Property, Owner
             from audit.models import AuditLog
+            from billing.models import Allocation, Invoice, Payment
+            from portfolio.models import Owner, Property, Unit
+            from tenants.models import Lease, Tenant
 
             Allocation.objects.all().delete()
             Payment.objects.all().delete()
@@ -43,10 +44,11 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Seed data created successfully."))
 
     def _seed(self):
-        from portfolio.models import Owner, Property, Unit
-        from tenants.models import Tenant, Lease, LeaseStatus, Currency
-        from billing.services.invoice_service import generate_invoice
         from dateutil.relativedelta import relativedelta
+
+        from billing.services.invoice_service import generate_invoice
+        from portfolio.models import Owner, Property, Unit
+        from tenants.models import Currency, Lease, LeaseStatus, Tenant
 
         # ------------------------------------------------------------------ #
         # Users                                                                 #
@@ -194,9 +196,9 @@ class Command(BaseCommand):
         rent_amounts = [85000, 75000, 90000, 80000, 250000]
         today = date.today()
         # Leases started ~3 months ago, always on the 1st of the month
-        start = (today.replace(day=1) - relativedelta(months=3))
+        start = today.replace(day=1) - relativedelta(months=3)
 
-        for i, (tenant, unit, rent) in enumerate(zip(tenants, units[:5], rent_amounts)):
+        for tenant, unit, rent in zip(tenants, units[:5], rent_amounts, strict=True):
             if Lease.objects.filter(unit=unit, status=LeaseStatus.ACTIVE).exists():
                 self.stdout.write(f"Lease for {unit} already exists – skipping.")
                 continue

@@ -13,7 +13,9 @@
 </script>
 
 <div
-	class="flex max-w-full overflow-x-auto {tabs ? 'w-full gap-5 border-b border-line' : 'rounded-control border border-line bg-surface shadow-button'}"
+	class="flex max-w-full overflow-x-auto {tabs
+		? 'w-full gap-5 border-b border-line'
+		: 'rounded-control border border-line bg-surface shadow-button'}"
 	role="group"
 	aria-label={label}
 >

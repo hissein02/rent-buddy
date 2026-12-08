@@ -1,11 +1,12 @@
-import pytest
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from billing.models import PaymentStatus
-from billing.services.payment_service import post_payment, void_payment
 from billing.services.allocation_service import allocate
 from billing.services.invoice_service import generate_invoice
+from billing.services.payment_service import post_payment, void_payment
 from tenants.models import LeaseStatus
 from tenants.tests.factories import LeaseFactory, UserFactory
 

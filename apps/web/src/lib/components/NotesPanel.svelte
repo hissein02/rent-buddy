@@ -10,7 +10,8 @@
 	import { formatDate, today } from '$lib/utils/format';
 
 	/** Exactly one of the two. */
-	let { property = null, lease = null }: { property?: number | null; lease?: number | null } = $props();
+	let { property = null, lease = null }: { property?: number | null; lease?: number | null } =
+		$props();
 
 	const categories: NoteCategory[] = ['general', 'maintenance', 'contract'];
 
@@ -86,7 +87,9 @@
 	<div class="mb-2 flex items-center justify-between">
 		<h3 class="text-[17px] font-semibold">{$t('notes.title')}</h3>
 		{#if !composing}
-			<button type="button" class="btn-plain" onclick={() => (composing = true)}>{$t('notes.add')}</button>
+			<button type="button" class="btn-plain" onclick={() => (composing = true)}
+				>{$t('notes.add')}</button
+			>
 		{/if}
 	</div>
 
@@ -97,7 +100,13 @@
 				label={$t('notes.category')}
 				options={categories.map((c) => ({ value: c, label: $t(`notes.categories.${c}`) }))}
 			/>
-			<textarea class="input" rows="3" bind:value={body} placeholder={$t('notes.placeholder')} aria-label={$t('notes.title')}></textarea>
+			<textarea
+				class="input"
+				rows="3"
+				bind:value={body}
+				placeholder={$t('notes.placeholder')}
+				aria-label={$t('notes.title')}
+			></textarea>
 			<DateField bind:value={date} label={$t('notes.date')} />
 			{#if !isStandard}
 				<label class="flex min-h-9 items-center gap-2 text-sm">
@@ -106,7 +115,12 @@
 			{/if}
 			<div class="flex justify-end gap-2">
 				<button type="button" class="btn-secondary" onclick={reset}>{$t('common.cancel')}</button>
-				<button type="button" class="btn-primary" onclick={save} disabled={saving || !body.trim() || !date}>
+				<button
+					type="button"
+					class="btn-primary"
+					onclick={save}
+					disabled={saving || !body.trim() || !date}
+				>
 					{editingId ? $t('common.save') : $t('notes.add')}
 				</button>
 			</div>
@@ -126,8 +140,18 @@
 					</p>
 				</div>
 				{#if note.can_edit}
-					<button type="button" class="btn-icon" onclick={() => edit(note)} aria-label={$t('notes.edit')}><Pencil size={15} /></button>
-					<button type="button" class="btn-icon" onclick={() => destroy(note)} aria-label={$t('common.delete')}><Trash2 size={15} /></button>
+					<button
+						type="button"
+						class="btn-icon"
+						onclick={() => edit(note)}
+						aria-label={$t('notes.edit')}><Pencil size={15} /></button
+					>
+					<button
+						type="button"
+						class="btn-icon"
+						onclick={() => destroy(note)}
+						aria-label={$t('common.delete')}><Trash2 size={15} /></button
+					>
 				{/if}
 			</li>
 		{:else}

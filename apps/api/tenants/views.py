@@ -1,5 +1,4 @@
-
-from rest_framework import viewsets, status
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
@@ -8,8 +7,9 @@ from rest_framework.response import Response
 from core.mixins import AuditedDestroyMixin
 from core.permissions import IsAdminRole
 from core.scoping import is_standard, scope_leases, scope_tenants
+
 from .filters import LeaseFilter
-from .models import Tenant, Lease
+from .models import Lease, Tenant
 from .serializers import (
     LeaseForceDeleteSerializer,
     LeaseSerializer,
@@ -18,9 +18,9 @@ from .serializers import (
 )
 from .services import (
     activate_lease,
-    reopen_if_extended,
     force_delete_lease,
     get_lease_deletion_plan,
+    reopen_if_extended,
     terminate_lease,
 )
 
@@ -50,7 +50,12 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     serializer_class = LeaseSerializer
     permission_classes = [IsAuthenticated]
     filterset_class = LeaseFilter
-    search_fields = ["tenant__first_name", "tenant__last_name", "tenant__company_name", "unit__name"]
+    search_fields = [
+        "tenant__first_name",
+        "tenant__last_name",
+        "tenant__company_name",
+        "unit__name",
+    ]
     ordering_fields = ["start_date", "end_date", "rent_unit_price", "created_at"]
     ordering = ["-created_at"]
     standard_access = True

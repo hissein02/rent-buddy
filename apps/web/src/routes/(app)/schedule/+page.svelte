@@ -3,7 +3,13 @@
 	import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
-	import type { PaymentSchedule, Property, SchedulePeriod, ScheduleProperty, ScheduleUnit } from '$lib/api/types';
+	import type {
+		PaymentSchedule,
+		Property,
+		SchedulePeriod,
+		ScheduleProperty,
+		ScheduleUnit
+	} from '$lib/api/types';
 	import PaymentSheet, { type RentDue } from '$lib/components/PaymentSheet.svelte';
 	import Badge from '$lib/ui/Badge.svelte';
 	import Empty from '$lib/ui/Empty.svelte';
@@ -33,7 +39,10 @@
 		const mine = ++request;
 		// The API takes its window relative to the current month.
 		const now = index(thisMonth);
-		const params = new URLSearchParams({ months_back: String(now - start), months: String(start + 6 - now) });
+		const params = new URLSearchParams({
+			months_back: String(now - start),
+			months: String(start + 6 - now)
+		});
 		if (only) params.set('property', only);
 		try {
 			const result = await api.reports.schedule(params.toString());
@@ -57,14 +66,19 @@
 	/** Units with something due in the chosen month, for the phone list. */
 	const groups = $derived(
 		(schedule?.properties ?? [])
-			.map((p) => ({ ...p, due: p.units.flatMap((unit) => {
-				const period = periodOf(unit, month);
-				return period ? [{ unit, period }] : [];
-			}) }))
+			.map((p) => ({
+				...p,
+				due: p.units.flatMap((unit) => {
+					const period = periodOf(unit, month);
+					return period ? [{ unit, period }] : [];
+				})
+			}))
 			.filter((p) => p.due.length)
 	);
 	const sum = (pick: (p: SchedulePeriod) => string | null) =>
-		groups.flatMap((g) => g.due).filter((d) => d.unit.currency === 'XAF')
+		groups
+			.flatMap((g) => g.due)
+			.filter((d) => d.unit.currency === 'XAF')
 			.reduce((total, d) => total + Number(pick(d.period) ?? 0), 0);
 
 	function open(period: SchedulePeriod, unit: ScheduleUnit, prop: ScheduleProperty) {
@@ -86,17 +100,28 @@
 <PageHeader title={$t('schedule.title')}>
 	{#snippet actions()}
 		{#if properties.length > 1}
-			<Select class="!w-56" bind:value={property} label={$t('schedule.selectProperty')}
-				options={[{ value: '', label: $t('schedule.selectProperty') }, ...properties.map((p) => ({ value: String(p.id), label: p.name }))]} />
+			<Select
+				class="!w-56"
+				bind:value={property}
+				label={$t('schedule.selectProperty')}
+				options={[
+					{ value: '', label: $t('schedule.selectProperty') },
+					...properties.map((p) => ({ value: String(p.id), label: p.name }))
+				]}
+			/>
 		{/if}
 	{/snippet}
 </PageHeader>
 
 {#snippet stepper(label: string, step: number)}
 	<div class="flex items-center gap-1">
-		<button class="btn-icon" onclick={() => move(-step)} aria-label={$t('schedule.prevPeriod')}><ChevronLeft size={20} /></button>
+		<button class="btn-icon" onclick={() => move(-step)} aria-label={$t('schedule.prevPeriod')}
+			><ChevronLeft size={20} /></button
+		>
 		<p class="min-w-40 text-center font-semibold capitalize">{label}</p>
-		<button class="btn-icon" onclick={() => move(step)} aria-label={$t('schedule.nextPeriod')}><ChevronRight size={20} /></button>
+		<button class="btn-icon" onclick={() => move(step)} aria-label={$t('schedule.nextPeriod')}
+			><ChevronRight size={20} /></button
+		>
 		{#if month !== thisMonth}
 			<button class="btn-plain" onclick={() => (month = thisMonth)}>{$t('ui.today')}</button>
 		{/if}
@@ -104,14 +129,21 @@
 {/snippet}
 
 <div class="mb-4 hidden md:block">
-	{@render stepper(`${formatMonth(months[0])} – ${formatMonth(months[5])} ${months[0].slice(0, 4)}`, 6)}
+	{@render stepper(
+		`${formatMonth(months[0])} – ${formatMonth(months[5])} ${months[0].slice(0, 4)}`,
+		6
+	)}
 </div>
 <div class="mb-4 flex justify-center md:hidden">
 	{@render stepper(formatMonth(month, 'long'), 1)}
 </div>
 
 {#if error}
-	<div class="card"><Empty title={error}><button class="btn-secondary" onclick={reload}>{$t('common.retry')}</button></Empty></div>
+	<div class="card">
+		<Empty title={error}
+			><button class="btn-secondary" onclick={reload}>{$t('common.retry')}</button></Empty
+		>
+	</div>
 {:else if !schedule}
 	<div class="card"><Skeleton /></div>
 {:else if schedule.properties.length === 0}
@@ -128,14 +160,18 @@
 				<tr class="border-b border-line bg-subtle text-xs text-muted">
 					<th class="w-52 px-4 py-2 text-left font-semibold">{$t('schedule.unit')}</th>
 					{#each months as m}
-						<th class="px-1 py-2 font-semibold capitalize {m === thisMonth ? 'text-accent' : ''}">{formatMonth(m)}</th>
+						<th class="px-1 py-2 font-semibold capitalize {m === thisMonth ? 'text-accent' : ''}"
+							>{formatMonth(m)}</th
+						>
 					{/each}
 				</tr>
 			</thead>
 			<tbody>
 				{#each schedule.properties as prop (prop.id)}
 					<tr class="border-t border-line">
-						<th colspan={7} class="px-4 pb-1 pt-3 text-left text-[13px] font-semibold">{prop.name}</th>
+						<th colspan={7} class="px-4 pb-1 pt-3 text-left text-[13px] font-semibold"
+							>{prop.name}</th
+						>
 					</tr>
 					{#each prop.units as unit (unit.lease_id)}
 						<tr>
@@ -148,12 +184,20 @@
 								<td class="p-1 text-center">
 									{#if period}
 										<button
-											class="w-full rounded border px-1 py-1 transition hover:shadow-button hover:brightness-95 {toneClasses[rentTone[period.status]]}"
+											class="w-full rounded border px-1 py-1 transition hover:shadow-button hover:brightness-95 {toneClasses[
+												rentTone[period.status]
+											]}"
 											onclick={() => open(period, unit, prop)}
-											aria-label="{unit.tenant_name}, {formatMonth(m, 'long')}: {$t(`rent.status.${period.status}`)}"
+											aria-label="{unit.tenant_name}, {formatMonth(m, 'long')}: {$t(
+												`rent.status.${period.status}`
+											)}"
 										>
-											<span class="block truncate text-xs font-semibold">{$t(`rent.status.${period.status}`)}</span>
-											<span class="block text-xs tabular-nums opacity-80">{formatCompact(period.amount ?? 0)}</span>
+											<span class="block truncate text-xs font-semibold"
+												>{$t(`rent.status.${period.status}`)}</span
+											>
+											<span class="block text-xs tabular-nums opacity-80"
+												>{formatCompact(period.amount ?? 0)}</span
+											>
 										</button>
 									{:else}
 										<span class="text-line">–</span>
@@ -171,10 +215,24 @@
 	<div class="md:hidden">
 		{#if groups.length}
 			<div class="card mb-5 grid grid-cols-2 divide-x divide-line">
-				<p class="p-3"><span class="block text-[13px] text-muted">{$t('rent.received')}</span>
-					<span class="text-lg font-semibold tabular-nums">{formatCurrency(sum((p) => p.paid), 'XAF')}</span></p>
-				<p class="p-3"><span class="block text-[13px] text-muted">{$t('overview.due')}</span>
-					<span class="text-lg font-semibold tabular-nums">{formatCurrency(sum((p) => p.amount), 'XAF')}</span></p>
+				<p class="p-3">
+					<span class="block text-[13px] text-muted">{$t('rent.received')}</span>
+					<span class="text-lg font-semibold tabular-nums"
+						>{formatCurrency(
+							sum((p) => p.paid),
+							'XAF'
+						)}</span
+					>
+				</p>
+				<p class="p-3">
+					<span class="block text-[13px] text-muted">{$t('overview.due')}</span>
+					<span class="text-lg font-semibold tabular-nums"
+						>{formatCurrency(
+							sum((p) => p.amount),
+							'XAF'
+						)}</span
+					>
+				</p>
 			</div>
 		{/if}
 		{#each groups as prop (prop.id)}
@@ -188,7 +246,9 @@
 								<span class="block truncate text-[13px] text-muted">{unit.unit_name}</span>
 							</span>
 							<span class="flex shrink-0 flex-col items-end gap-1">
-								<span class="text-sm tabular-nums">{formatCurrency(period.amount ?? 0, unit.currency)}</span>
+								<span class="text-sm tabular-nums"
+									>{formatCurrency(period.amount ?? 0, unit.currency)}</span
+								>
 								<Badge label={$t(`rent.status.${period.status}`)} tone={rentTone[period.status]} />
 							</span>
 							<ChevronRight size={16} class="shrink-0 text-muted/60" />

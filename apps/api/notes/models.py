@@ -13,12 +13,18 @@ class Note(models.Model):
     """A dated entry on a property or on a lease (exactly one of the two)."""
 
     property = models.ForeignKey(
-        "portfolio.Property", null=True, blank=True,
-        on_delete=models.CASCADE, related_name="dated_notes",
+        "portfolio.Property",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="dated_notes",
     )
     lease = models.ForeignKey(
-        "tenants.Lease", null=True, blank=True,
-        on_delete=models.CASCADE, related_name="dated_notes",
+        "tenants.Lease",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="dated_notes",
     )
     date = models.DateField(default=timezone.localdate)
     category = models.CharField(

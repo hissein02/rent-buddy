@@ -16,12 +16,25 @@
 		p.periods.map((day) => formatMonth(day.slice(0, 7), 'long')).join(', ') || '–';
 
 	const columns = $derived<Column<RecordedPayment>[]>([
-		{ id: 'date', header: $t('rent.date'), value: (p) => formatDate(p.payment_date), sort: 'payment_date', nowrap: true },
+		{
+			id: 'date',
+			header: $t('rent.date'),
+			value: (p) => formatDate(p.payment_date),
+			sort: 'payment_date',
+			nowrap: true
+		},
 		{ id: 'tenant', header: $t('leases.tenant'), value: (p) => p.tenant },
 		{ id: 'unit', header: $t('leases.unit'), value: (p) => `${p.property} · ${p.unit}` },
 		{ id: 'month', header: $t('payments.rentFor'), value: months },
 		{ id: 'method', header: $t('rent.method'), value: method },
-		{ id: 'amount', header: $t('rent.amount'), value: amount, sort: 'amount', align: 'right', nowrap: true }
+		{
+			id: 'amount',
+			header: $t('rent.amount'),
+			value: amount,
+			sort: 'amount',
+			align: 'right',
+			nowrap: true
+		}
 	]);
 	const compact = $derived<Compact<RecordedPayment>>({
 		title: (p) => p.tenant,
@@ -32,11 +45,25 @@
 	const fields = (p: RecordedPayment): Field[] => [
 		...(p.max_amount === null
 			? []
-			: [{ key: 'amount', label: $t('rent.amount'), type: 'number', required: true,
-					hint: $t('payments.upTo', { values: { amount: formatCurrency(p.max_amount, p.currency) } }) } as Field]),
+			: [
+					{
+						key: 'amount',
+						label: $t('rent.amount'),
+						type: 'number',
+						required: true,
+						hint: $t('payments.upTo', {
+							values: { amount: formatCurrency(p.max_amount, p.currency) }
+						})
+					} as Field
+				]),
 		{ key: 'payment_date', label: $t('rent.date'), type: 'date', required: true, half: true },
-		{ key: 'payment_method', label: $t('rent.method'), type: 'select', half: true,
-			options: methods.map((m) => ({ value: m, label: $t(`rent.methods.${m}`) })) },
+		{
+			key: 'payment_method',
+			label: $t('rent.method'),
+			type: 'select',
+			half: true,
+			options: methods.map((m) => ({ value: m, label: $t(`rent.methods.${m}`) }))
+		},
 		{ key: 'notes', label: $t('common.notes'), type: 'textarea' }
 	];
 
@@ -71,7 +98,9 @@
 			</div>
 			<div class="flex justify-between gap-3 px-4 py-2.5">
 				<dt class="text-muted">{$t('payments.recordedBy')}</dt>
-				<dd class="text-right">{payment.recorded_by} · {formatDate(payment.created_at.slice(0, 10))}</dd>
+				<dd class="text-right">
+					{payment.recorded_by} · {formatDate(payment.created_at.slice(0, 10))}
+				</dd>
 			</div>
 		</dl>
 	{/snippet}

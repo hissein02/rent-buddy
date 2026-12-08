@@ -26,7 +26,8 @@
 		}
 	});
 
-	const trackCapsLock = (e: KeyboardEvent) => (capsLock = e.getModifierState?.('CapsLock') ?? false);
+	const trackCapsLock = (e: KeyboardEvent) =>
+		(capsLock = e.getModifierState?.('CapsLock') ?? false);
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -60,37 +61,63 @@
 		</div>
 
 		<div class="card px-6 py-7 !shadow-overlay sm:px-8">
-		<h1 class="mb-5 text-xl font-semibold">{$t('login.signInTitle')}</h1>
-		<form onsubmit={submit} class="space-y-4">
-			<div>
-				<label class="label" for="username">{$t('login.username')}</label>
-				<input id="username" class="input !min-h-11 !text-base" bind:value={username}
-					autocomplete="username" autocapitalize="none" spellcheck="false" required />
-			</div>
-			<div>
-				<label class="label" for="password">{$t('login.password')}</label>
-				<div class="relative">
-					<input id="password" class="input !min-h-11 !pr-12 !text-base" type={reveal ? 'text' : 'password'}
-						value={password} oninput={(e) => (password = e.currentTarget.value)} onkeyup={trackCapsLock}
-						autocomplete="current-password" required />
-					<button type="button" class="btn-icon absolute right-1 top-1/2 -translate-y-1/2" onclick={() => (reveal = !reveal)}
-						aria-label={$t(reveal ? 'login.hidePassword' : 'login.showPassword')}>
-						{#if reveal}<EyeOff size={16} />{:else}<Eye size={16} />{/if}
-					</button>
+			<h1 class="mb-5 text-xl font-semibold">{$t('login.signInTitle')}</h1>
+			<form onsubmit={submit} class="space-y-4">
+				<div>
+					<label class="label" for="username">{$t('login.username')}</label>
+					<input
+						id="username"
+						class="input !min-h-11 !text-base"
+						bind:value={username}
+						autocomplete="username"
+						autocapitalize="none"
+						spellcheck="false"
+						required
+					/>
 				</div>
-				{#if capsLock}<p class="mt-1 text-[13px] text-warn">{$t('login.capsLock')}</p>{/if}
-			</div>
-			{#if error}<p role="alert" class="rounded-control border border-bad/20 bg-bad/10 px-3 py-2 text-[13px] text-bad">{error}</p>{/if}
-			<label class="flex min-h-8 items-center gap-2 text-[13px]">
-				<input type="checkbox" bind:checked={remember} />{$t('login.rememberMe')}
-			</label>
-			<button class="btn-primary !min-h-11 w-full !text-sm" disabled={loading}>
-				{loading ? $t('login.signingIn') : $t('common.signIn')}
-			</button>
-		</form>
+				<div>
+					<label class="label" for="password">{$t('login.password')}</label>
+					<div class="relative">
+						<input
+							id="password"
+							class="input !min-h-11 !pr-12 !text-base"
+							type={reveal ? 'text' : 'password'}
+							value={password}
+							oninput={(e) => (password = e.currentTarget.value)}
+							onkeyup={trackCapsLock}
+							autocomplete="current-password"
+							required
+						/>
+						<button
+							type="button"
+							class="btn-icon absolute right-1 top-1/2 -translate-y-1/2"
+							onclick={() => (reveal = !reveal)}
+							aria-label={$t(reveal ? 'login.hidePassword' : 'login.showPassword')}
+						>
+							{#if reveal}<EyeOff size={16} />{:else}<Eye size={16} />{/if}
+						</button>
+					</div>
+					{#if capsLock}<p class="mt-1 text-[13px] text-warn">{$t('login.capsLock')}</p>{/if}
+				</div>
+				{#if error}<p
+						role="alert"
+						class="rounded-control border border-bad/20 bg-bad/10 px-3 py-2 text-[13px] text-bad"
+					>
+						{error}
+					</p>{/if}
+				<label class="flex min-h-8 items-center gap-2 text-[13px]">
+					<input type="checkbox" bind:checked={remember} />{$t('login.rememberMe')}
+				</label>
+				<button class="btn-primary !min-h-11 w-full !text-sm" disabled={loading}>
+					{loading ? $t('login.signingIn') : $t('common.signIn')}
+				</button>
+			</form>
 		</div>
 
-		<button class="btn-plain mx-auto mt-6 flex" onclick={() => setLocale($locale === 'fr' ? 'en' : 'fr')}>
+		<button
+			class="btn-plain mx-auto mt-6 flex"
+			onclick={() => setLocale($locale === 'fr' ? 'en' : 'fr')}
+		>
 			{$locale === 'fr' ? 'English' : 'Français'}
 		</button>
 	</div>

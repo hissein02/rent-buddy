@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from django.db.models import F, Max, Min
 from django.shortcuts import get_object_or_404
+
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -78,13 +79,14 @@ def _scheduled_years(rent, user, current: int) -> tuple[int, int]:
 
 
 def _rent_records(user):
-    return scope_invoices(
-        Invoice.objects.exclude(status=InvoiceStatus.VOID), user
-    ).select_related("lease__tenant", "lease__unit__building")
+    return scope_invoices(Invoice.objects.exclude(status=InvoiceStatus.VOID), user).select_related(
+        "lease__tenant", "lease__unit__building"
+    )
 
 
 class YearlyRentView(APIView):
     """Rent due in one calendar year, month by month, and how much of it came in."""
+
     permission_classes = [IsAuthenticated]
     standard_access = True
 
@@ -103,20 +105,23 @@ class YearlyRentView(APIView):
         series = []
         for currency in sorted({currency for currency, _month in totals}) or ["XAF"]:
             months = [totals.get((currency, m), (Decimal("0"), Decimal("0"))) for m in range(1, 13)]
-            series.append({
-                "currency": currency,
-                "expected": str(sum(e for e, _c in months)),
-                "collected": str(sum(c for _e, c in months)),
-                "months": [
-                    {"month": f"{year}-{n:02d}", "expected": str(e), "collected": str(c)}
-                    for n, (e, c) in enumerate(months, start=1)
-                ],
-            })
+            series.append(
+                {
+                    "currency": currency,
+                    "expected": str(sum(e for e, _c in months)),
+                    "collected": str(sum(c for _e, c in months)),
+                    "months": [
+                        {"month": f"{year}-{n:02d}", "expected": str(e), "collected": str(c)}
+                        for n, (e, c) in enumerate(months, start=1)
+                    ],
+                }
+            )
         return Response({"year": year, "first_year": first, "last_year": last, "series": series})
 
 
 class DashboardKPIView(APIView):
     """Collected this month, what is overdue, and occupancy."""
+
     permission_classes = [IsAuthenticated]
     standard_access = True
 
@@ -133,58 +138,66 @@ class DashboardKPIView(APIView):
             if month == today.month
         ]
         overdue = list(
-            rent.filter(due_date__lt=today, paid_amount__lt=F("total_amount"))
-            .order_by("due_date")
+            rent.filter(due_date__lt=today, paid_amount__lt=F("total_amount")).order_by("due_date")
         )
 
         units = scope_units(Unit.objects.filter(is_active=True), user)
         total_units = units.count()
         occupied = units.filter(leases__status=LeaseStatus.ACTIVE).distinct().count()
 
-        expiring = scope_leases(
-            Lease.objects.filter(
-                status=LeaseStatus.ACTIVE,
-                end_date__lte=today + timedelta(days=60),
-            ),
-            user,
-        ).select_related("tenant", "unit__building").order_by("end_date")
+        expiring = (
+            scope_leases(
+                Lease.objects.filter(
+                    status=LeaseStatus.ACTIVE,
+                    end_date__lte=today + timedelta(days=60),
+                ),
+                user,
+            )
+            .select_related("tenant", "unit__building")
+            .order_by("end_date")
+        )
 
-        return Response({
-            "collected_this_month": _by_currency((c, received) for c, _due, received in this_month),
-            "expected_this_month": _by_currency((c, due) for c, due, _received in this_month),
-            "overdue_total": _by_currency((i.currency, i.balance) for i in overdue),
-            "total_units": total_units,
-            "occupied_units": occupied,
-            "overdue": [
-                {
-                    "invoice_id": i.pk,
-                    "lease_id": i.lease_id,
-                    "tenant": i.lease.tenant.display_name,
-                    "unit": i.lease.unit.name,
-                    "property": i.lease.unit.building.name,
-                    "due_date": str(i.due_date),
-                    "balance": str(i.balance),
-                    "amount": str(i.total_amount),
-                    "paid": str(i.paid_amount),
-                    "currency": i.currency,
-                }
-                for i in overdue
-            ],
-            "ending_soon": [
-                {
-                    "lease_id": lease.pk,
-                    "tenant": lease.tenant.display_name,
-                    "unit": lease.unit.name,
-                    "property": lease.unit.building.name,
-                    "end_date": str(lease.end_date),
-                }
-                for lease in expiring
-            ],
-        })
+        return Response(
+            {
+                "collected_this_month": _by_currency(
+                    (c, received) for c, _due, received in this_month
+                ),
+                "expected_this_month": _by_currency((c, due) for c, due, _received in this_month),
+                "overdue_total": _by_currency((i.currency, i.balance) for i in overdue),
+                "total_units": total_units,
+                "occupied_units": occupied,
+                "overdue": [
+                    {
+                        "invoice_id": i.pk,
+                        "lease_id": i.lease_id,
+                        "tenant": i.lease.tenant.display_name,
+                        "unit": i.lease.unit.name,
+                        "property": i.lease.unit.building.name,
+                        "due_date": str(i.due_date),
+                        "balance": str(i.balance),
+                        "amount": str(i.total_amount),
+                        "paid": str(i.paid_amount),
+                        "currency": i.currency,
+                    }
+                    for i in overdue
+                ],
+                "ending_soon": [
+                    {
+                        "lease_id": lease.pk,
+                        "tenant": lease.tenant.display_name,
+                        "unit": lease.unit.name,
+                        "property": lease.unit.building.name,
+                        "end_date": str(lease.end_date),
+                    }
+                    for lease in expiring
+                ],
+            }
+        )
 
 
 class MarkPaidView(APIView):
     """Record rent received, by rent record or by lease + period start."""
+
     permission_classes = [IsAuthenticated]
     standard_access = True
 
@@ -202,7 +215,8 @@ class MarkPaidView(APIView):
             )
             invoice = get_or_create_rent_due(lease, data["period_start"], request.user)
         mark_paid(
-            invoice, request.user,
+            invoice,
+            request.user,
             payment_date=data.get("payment_date") or date.today(),
             payment_method=data["payment_method"],
             amount=data.get("amount"),
@@ -225,6 +239,7 @@ class UndoPaymentView(APIView):
 
 class PaymentScheduleView(APIView):
     """Rent-roll style payment schedule across all active leases."""
+
     permission_classes = [IsAuthenticated]
     standard_access = True
 
@@ -255,12 +270,16 @@ class RecordedPaymentViewSet(
 
     Payments are only ever created from the schedule (MarkPaidView).
     """
+
     serializer_class = RecordedPaymentSerializer
     permission_classes = [IsAuthenticated]
     standard_access = True
     search_fields = [
-        "lease__tenant__first_name", "lease__tenant__last_name", "lease__tenant__company_name",
-        "lease__unit__name", "lease__unit__building__name",
+        "lease__tenant__first_name",
+        "lease__tenant__last_name",
+        "lease__tenant__company_name",
+        "lease__unit__name",
+        "lease__unit__building__name",
     ]
     ordering_fields = ["payment_date", "amount", "created_at"]
     ordering = ["-payment_date", "-created_at"]

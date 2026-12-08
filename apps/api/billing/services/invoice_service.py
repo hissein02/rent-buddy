@@ -1,8 +1,8 @@
 """Creating and cancelling the rent due for each period of a lease."""
+
 import logging
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Optional
 
 from django.db import transaction
 from django.utils import timezone
@@ -24,7 +24,7 @@ def _money_step(reference: Decimal) -> Decimal:
 
 
 @transaction.atomic
-def generate_invoice(lease: Lease, period_start: date, actor) -> Optional[Invoice]:
+def generate_invoice(lease: Lease, period_start: date, actor) -> Invoice | None:
     """The rent due for the period starting on `period_start`, created once.
 
     Returns the existing record if there is one, and None for an inactive lease.
@@ -89,7 +89,9 @@ def void_invoice(invoice: Invoice, reason: str, actor) -> Invoice:
         invoice.void_reason = reason
         invoice.voided_by = actor
         invoice.voided_at = timezone.now()
-        invoice.save(update_fields=["status", "void_reason", "voided_by", "voided_at", "updated_at"])
+        invoice.save(
+            update_fields=["status", "void_reason", "voided_by", "voided_at", "updated_at"]
+        )
         AuditLog.objects.create(
             actor=actor,
             action=AuditAction.VOID,

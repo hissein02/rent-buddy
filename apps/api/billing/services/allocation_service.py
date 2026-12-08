@@ -23,7 +23,7 @@ def allocate(payment: Payment, invoice: Invoice, amount: Decimal, actor) -> Allo
     Allocate `amount` from `payment` to `invoice`.
     Validates unallocated_amount on payment and balance on invoice.
     """
-    from audit.models import AuditLog, AuditAction
+    from audit.models import AuditAction, AuditLog
 
     if payment.status == PaymentStatus.VOID:
         raise ValueError("Cannot allocate from a void payment.")
@@ -44,9 +44,7 @@ def allocate(payment: Payment, invoice: Invoice, amount: Decimal, actor) -> Allo
 
     invoice_balance = invoice.balance
     if amount > invoice_balance:
-        raise ValueError(
-            f"Allocation amount {amount} exceeds invoice balance {invoice_balance}."
-        )
+        raise ValueError(f"Allocation amount {amount} exceeds invoice balance {invoice_balance}.")
 
     with transaction.atomic():
         allocation, created = Allocation.objects.get_or_create(
@@ -81,7 +79,7 @@ def allocate(payment: Payment, invoice: Invoice, amount: Decimal, actor) -> Allo
 
 def remove_allocation(allocation: Allocation, reason: str, actor) -> None:
     """Remove an allocation and recalculate the invoice status."""
-    from audit.models import AuditLog, AuditAction
+    from audit.models import AuditAction, AuditLog
 
     with transaction.atomic():
         invoice = allocation.invoice

@@ -42,7 +42,9 @@
 
 	const series = $derived(data?.series.find((s) => s.currency === currency));
 	const share = $derived(
-		series && Number(series.expected) ? Math.round((Number(series.collected) / Number(series.expected)) * 100) : 0
+		series && Number(series.expected)
+			? Math.round((Number(series.collected) / Number(series.expected)) * 100)
+			: 0
 	);
 </script>
 
@@ -60,7 +62,9 @@
 				</p>
 				<p class="text-[13px] text-muted">
 					{#if Number(series.expected)}
-						{$t('overview.ofDue', { values: { amount: formatCurrency(series.expected, series.currency), share } })}
+						{$t('overview.ofDue', {
+							values: { amount: formatCurrency(series.expected, series.currency), share }
+						})}
 					{:else}
 						{$t('overview.noRentThatYear')}
 					{/if}
@@ -70,14 +74,32 @@
 
 		<div class="flex flex-wrap items-center gap-2">
 			{#if data && data.series.length > 1}
-				<Segmented bind:value={currency} label={$t('common.currency')} options={data.series.map((s) => ({ value: s.currency, label: s.currency }))} />
+				<Segmented
+					bind:value={currency}
+					label={$t('common.currency')}
+					options={data.series.map((s) => ({ value: s.currency, label: s.currency }))}
+				/>
 			{/if}
-			<div class="flex items-center rounded-control border border-line bg-surface shadow-button" role="group" aria-label={$t('overview.year')}>
-				<button class="btn-icon" onclick={() => year--} disabled={!data || year <= data.first_year} aria-label={$t('overview.previousYear')}>
+			<div
+				class="flex items-center rounded-control border border-line bg-surface shadow-button"
+				role="group"
+				aria-label={$t('overview.year')}
+			>
+				<button
+					class="btn-icon"
+					onclick={() => year--}
+					disabled={!data || year <= data.first_year}
+					aria-label={$t('overview.previousYear')}
+				>
 					<ChevronLeft size={16} />
 				</button>
 				<span class="min-w-14 text-center font-semibold tabular-nums">{year}</span>
-				<button class="btn-icon" onclick={() => year++} disabled={!data || year >= data.last_year} aria-label={$t('overview.nextYear')}>
+				<button
+					class="btn-icon"
+					onclick={() => year++}
+					disabled={!data || year >= data.last_year}
+					aria-label={$t('overview.nextYear')}
+				>
 					<ChevronRight size={16} />
 				</button>
 			</div>
@@ -85,7 +107,9 @@
 	</div>
 
 	{#if error}
-		<p role="alert" class="mt-4 text-bad">{error} <button class="btn-plain" onclick={() => load(year)}>{$t('common.retry')}</button></p>
+		<p role="alert" class="mt-4 text-bad">
+			{error} <button class="btn-plain" onclick={() => load(year)}>{$t('common.retry')}</button>
+		</p>
 	{:else if series}
 		<!-- The old bars stay, dimmed, until the next year arrives: no flash, no jump. -->
 		<div class="mt-5 transition-opacity {loading ? 'opacity-50' : ''}">

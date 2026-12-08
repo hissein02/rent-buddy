@@ -1,8 +1,10 @@
 from decimal import Decimal
 
-import pytest
 from django.contrib.auth import get_user_model
+
 from rest_framework.test import APIClient
+
+import pytest
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.models import format_number
@@ -44,11 +46,14 @@ def test_numbers_default_to_the_us_style_and_can_be_changed():
     assert client.patch(ME, {"number_format": "de"}).status_code == 400
 
 
-@pytest.mark.parametrize("amount,us,french", [
-    ("1000000.00", "1,000,000", "1\u202f000\u202f000"),
-    ("1234.50", "1,234.50", "1\u202f234,50"),
-    ("100", "100", "100"),
-])
+@pytest.mark.parametrize(
+    "amount,us,french",
+    [
+        ("1000000.00", "1,000,000", "1\u202f000\u202f000"),
+        ("1234.50", "1,234.50", "1\u202f234,50"),
+        ("100", "100", "100"),
+    ],
+)
 def test_amounts_quoted_by_the_server_follow_the_preference(amount, us, french):
     assert format_number(Decimal(amount), "us") == us
     assert format_number(Decimal(amount), "fr") == french

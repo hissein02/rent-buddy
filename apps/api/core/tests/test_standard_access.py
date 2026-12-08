@@ -1,10 +1,12 @@
 """A standard account manages the records of its owners and nothing else."""
+
 from datetime import date
 from decimal import Decimal
 
+from rest_framework.test import APIClient
+
 import pytest
 from dateutil.relativedelta import relativedelta
-from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
@@ -31,7 +33,10 @@ def make_side(tag, account=None):
     tenant = Tenant.objects.create(last_name=f"{tag} tenant")
     staff = User.objects.get_or_create(username="boss", defaults={"role": "admin"})[0]
     lease = Lease.objects.create(
-        unit=unit, tenant=tenant, status=LeaseStatus.ACTIVE, created_by=staff,
+        unit=unit,
+        tenant=tenant,
+        status=LeaseStatus.ACTIVE,
+        created_by=staff,
         start_date=date.today().replace(day=1) - relativedelta(months=1),
         rent_unit_price=Decimal("1000"),
     )
@@ -45,8 +50,11 @@ def world():
     theirs = make_side("Cousin", account=relative)
     admin = User.objects.get(username="boss")
     return {
-        "mine": mine, "theirs": theirs, "admin": client_for(admin),
-        "relative": client_for(relative), "relative_user": relative,
+        "mine": mine,
+        "theirs": theirs,
+        "admin": client_for(admin),
+        "relative": client_for(relative),
+        "relative_user": relative,
     }
 
 
@@ -54,10 +62,16 @@ def ids(response):
     return {row["id"] for row in response.data["results"]}
 
 
-@pytest.mark.parametrize("path,key", [
-    ("owners", "owner"), ("properties", "property"), ("units", "unit"),
-    ("tenants", "tenant"), ("leases", "lease"),
-])
+@pytest.mark.parametrize(
+    "path,key",
+    [
+        ("owners", "owner"),
+        ("properties", "property"),
+        ("units", "unit"),
+        ("tenants", "tenant"),
+        ("leases", "lease"),
+    ],
+)
 def test_lists_and_details_are_limited_to_own_records(world, path, key):
     client = world["relative"]
     assert ids(client.get(f"{API}/{path}/")) == {world["theirs"][key].pk}
@@ -67,11 +81,30 @@ def test_lists_and_details_are_limited_to_own_records(world, path, key):
 
 def test_cannot_attach_records_to_someone_else(world):
     client, mine, theirs = world["relative"], world["mine"], world["theirs"]
-    assert client.patch(f"{API}/properties/{theirs['property'].pk}/", {"owner": mine["owner"].pk}).status_code == 400
-    assert client.post(f"{API}/units/", {"building": mine["property"].pk, "name": "Z"}).status_code == 400
-    assert client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"unit": mine["unit"].pk}).status_code == 400
-    assert client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"tenant": mine["tenant"].pk}).status_code == 400
-    assert client.post(f"{API}/notes/", {"property": mine["property"].pk, "body": "x"}).status_code == 400
+    assert (
+        client.patch(
+            f"{API}/properties/{theirs['property'].pk}/", {"owner": mine["owner"].pk}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(f"{API}/units/", {"building": mine["property"].pk, "name": "Z"}).status_code
+        == 400
+    )
+    assert (
+        client.patch(f"{API}/leases/{theirs['lease'].pk}/", {"unit": mine["unit"].pk}).status_code
+        == 400
+    )
+    assert (
+        client.patch(
+            f"{API}/leases/{theirs['lease'].pk}/", {"tenant": mine["tenant"].pk}
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(f"{API}/notes/", {"property": mine["property"].pk, "body": "x"}).status_code
+        == 400
+    )
 
 
 def test_can_manage_own_records(world):
@@ -79,7 +112,10 @@ def test_can_manage_own_records(world):
     created = client.post(f"{API}/tenants/", {"last_name": "Newcomer", "email": "n@example.com"})
     assert created.status_code == 201, created.data
     assert created.data["id"] in ids(client.get(f"{API}/tenants/"))
-    assert client.post(f"{API}/units/", {"building": theirs["property"].pk, "name": "B"}).status_code == 201
+    assert (
+        client.post(f"{API}/units/", {"building": theirs["property"].pk, "name": "B"}).status_code
+        == 201
+    )
     ended = client.post(
         f"{API}/leases/{theirs['lease'].pk}/terminate/",
         {"reason": "moved", "termination_date": str(date.today())},
@@ -95,7 +131,13 @@ def test_shared_tenant_is_read_only_for_the_relative(world):
 
 
 def test_every_other_endpoint_refuses_owner_accounts(world):
-    for path in ["users/", "users/1/", "users/1/set-password/", "settings/company/", "settings/company/logo/"]:
+    for path in [
+        "users/",
+        "users/1/",
+        "users/1/set-password/",
+        "settings/company/",
+        "settings/company/logo/",
+    ]:
         assert world["relative"].get(f"{API}/{path}").status_code == 403, path
     access = world["relative"].post(
         f"{API}/owners/{world['theirs']['owner'].pk}/access/",
@@ -174,7 +216,11 @@ def test_notes_are_private_unless_shared(world):
     assert (private.status_code, shared.status_code, own.status_code) == (201, 201, 201)
 
     assert ids(relative.get(f"{API}/notes/")) == {shared.data["id"], own.data["id"]}
-    assert ids(admin.get(f"{API}/notes/")) == {private.data["id"], shared.data["id"], own.data["id"]}
+    assert ids(admin.get(f"{API}/notes/")) == {
+        private.data["id"],
+        shared.data["id"],
+        own.data["id"],
+    }
     assert relative.delete(f"{API}/notes/{shared.data['id']}/").status_code == 403
     assert relative.get(f"{API}/notes/{private.data['id']}/").status_code == 404
     assert relative.delete(f"{API}/notes/{own.data['id']}/").status_code == 204
@@ -193,7 +239,10 @@ def test_admin_grants_and_revokes_access(world):
     url = f"{API}/owners/{owner.pk}/access/"
     granted = world["admin"].post(url, {"username": "aunt", "password": "longpassword"})
     assert granted.data["account_username"] == "aunt"
-    assert world["admin"].post(url, {"username": "boss", "password": "longpassword"}).status_code == 400
+    assert (
+        world["admin"].post(url, {"username": "boss", "password": "longpassword"}).status_code
+        == 400
+    )
 
     token = client_for(User.objects.get(username="aunt"))
     assert token.get(f"{API}/properties/").status_code == 200
@@ -245,7 +294,6 @@ def test_yearly_rent_stays_within_the_years_with_data(world):
     assert admin.get(f"{API}/reports/yearly/?year=abc").status_code == 400
 
 
-
 def test_what_is_due_matches_the_schedule(world):
     admin = world["admin"]
     year = date.today().year
@@ -265,7 +313,9 @@ def test_what_is_due_matches_the_schedule(world):
     ).data
     in_schedule = sum(
         Decimal(p["amount"])
-        for prop in schedule["properties"] for unit in prop["units"] for p in unit["periods"]
+        for prop in schedule["properties"]
+        for unit in prop["units"]
+        for p in unit["periods"]
         if p["amount"] and p["month"].startswith(str(year + 1))
     )
     assert Decimal(data["series"][0]["expected"]) == in_schedule
@@ -283,9 +333,20 @@ def test_this_months_due_includes_rent_starting_later_in_the_month(world):
 
 
 def test_removed_features_are_gone(world):
-    for path in ["invoices/", "payments/", "allocations/", "deposits/", "notifications/", "audit-logs/",
-                 "settings/email/", "settings/tasks/", "settings/signatories/", "reports/arrears/",
-                 "reports/export/invoices/", f"leases/{world['mine']['lease'].pk}/renew/"]:
+    for path in [
+        "invoices/",
+        "payments/",
+        "allocations/",
+        "deposits/",
+        "notifications/",
+        "audit-logs/",
+        "settings/email/",
+        "settings/tasks/",
+        "settings/signatories/",
+        "reports/arrears/",
+        "reports/export/invoices/",
+        f"leases/{world['mine']['lease'].pk}/renew/",
+    ]:
         assert world["admin"].get(f"{API}/{path}").status_code == 404, path
 
 

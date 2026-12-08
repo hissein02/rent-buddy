@@ -29,7 +29,10 @@ export type Field = {
 export type FieldErrors = Record<string, string>;
 
 /** DRF answers `{field: [messages]}`; anything else becomes one general message. */
-export function readErrors(error: unknown, fields: Field[]): { fields: FieldErrors; general: string } {
+export function readErrors(
+	error: unknown,
+	fields: Field[]
+): { fields: FieldErrors; general: string } {
 	const data = (error as { data?: unknown })?.data;
 	const found: FieldErrors = {};
 	if (data && typeof data === 'object' && !('detail' in data)) {
@@ -37,7 +40,11 @@ export function readErrors(error: unknown, fields: Field[]): { fields: FieldErro
 			if (fields.some((f) => f.key === key)) found[key] = [value].flat().join(' ');
 		}
 	}
-	const general = Object.keys(found).length ? '' : error instanceof Error ? error.message : String(error);
+	const general = Object.keys(found).length
+		? ''
+		: error instanceof Error
+			? error.message
+			: String(error);
 	return { fields: found, general };
 }
 

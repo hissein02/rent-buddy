@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.db import transaction
+
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -9,8 +10,9 @@ from rest_framework.response import Response
 from core.mixins import AuditedDestroyMixin
 from core.models import Role
 from core.permissions import IsAdminRole
-from core.sessions import end_sessions
 from core.scoping import is_standard, scope_owners, scope_properties, scope_units
+from core.sessions import end_sessions
+
 from .models import Owner, Property, Unit
 from .serializers import (
     OwnerAccessSerializer,
@@ -52,7 +54,7 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     def access(self, request, pk=None):
         """Create or reset (POST), or revoke (DELETE), this owner's login."""
         owner = self.get_object()
-        User = get_user_model()
+        users = get_user_model()
 
         with transaction.atomic():
             if request.method == "DELETE":
@@ -67,10 +69,10 @@ class OwnerViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
             serializer = OwnerAccessSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             username = serializer.validated_data["username"]
-            account = User.objects.filter(username=username).first()
+            account = users.objects.filter(username=username).first()
             if account and account.role != Role.STANDARD:
                 raise ValidationError({"username": "This username belongs to a staff account."})
-            account = account or User(username=username, role=Role.STANDARD)
+            account = account or users(username=username, role=Role.STANDARD)
             account.is_active = True
             account.set_password(serializer.validated_data["password"])
             account.save()

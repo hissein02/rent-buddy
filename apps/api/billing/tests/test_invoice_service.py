@@ -18,7 +18,12 @@ FIRST = date.today().replace(day=1)
 
 
 def active(**extra):
-    values = {"status": LeaseStatus.ACTIVE, "start_date": FIRST, "rent_unit_price": Decimal("1000"), **extra}
+    values = {
+        "status": LeaseStatus.ACTIVE,
+        "start_date": FIRST,
+        "rent_unit_price": Decimal("1000"),
+        **extra,
+    }
     return LeaseFactory(**values)
 
 
@@ -54,7 +59,10 @@ def test_catch_up_records_every_missed_period_once():
 
 
 def test_catch_up_stops_at_the_lease_end():
-    active(start_date=FIRST - relativedelta(months=3), end_date=FIRST - relativedelta(months=1) - timedelta(days=1))
+    active(
+        start_date=FIRST - relativedelta(months=3),
+        end_date=FIRST - relativedelta(months=1) - timedelta(days=1),
+    )
     assert len(generate_due_invoices_for_all_active_leases(UserFactory())) == 2
 
 

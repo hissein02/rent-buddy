@@ -27,19 +27,60 @@
 			{ key: 'first_name', label: $t('users.firstName'), half: true },
 			{ key: 'last_name', label: $t('users.lastName'), half: true },
 			{ key: 'email', label: $t('common.email'), type: 'email' },
-			...(self ? [] : [{ key: 'role', label: $t('users.role'), type: 'select', options: (['standard', 'admin'] as const).map((r) => ({ value: r, label: $t(`status.role.${r}`) })) } as Field]),
-			{ key: 'owner_ids', label: $t('users.manages'), type: 'checklist', hint: $t('users.managesHint'), show: (v) => v.role === 'standard',
+			...(self
+				? []
+				: [
+						{
+							key: 'role',
+							label: $t('users.role'),
+							type: 'select',
+							options: (['standard', 'admin'] as const).map((r) => ({
+								value: r,
+								label: $t(`status.role.${r}`)
+							}))
+						} as Field
+					]),
+			{
+				key: 'owner_ids',
+				label: $t('users.manages'),
+				type: 'checklist',
+				hint: $t('users.managesHint'),
+				show: (v) => v.role === 'standard',
 				options: owners.map((o) => {
 					const taken = !!o.account_username && o.account_username !== user?.username;
-					return { value: o.id, label: taken ? `${o.display_name} (${o.account_username})` : o.display_name, disabled: taken };
-				}) },
+					return {
+						value: o.id,
+						label: taken ? `${o.display_name} (${o.account_username})` : o.display_name,
+						disabled: taken
+					};
+				})
+			},
 			...(user
-				? self ? [] : [{ key: 'is_active', label: $t('users.isActive'), type: 'toggle', hint: $t('users.inactiveHint') } as Field]
-				: [{ key: 'password', label: $t('users.password'), type: 'password', required: true, minlength: 8, hint: $t('users.minimumChars') } as Field])
+				? self
+					? []
+					: [
+							{
+								key: 'is_active',
+								label: $t('users.isActive'),
+								type: 'toggle',
+								hint: $t('users.inactiveHint')
+							} as Field
+						]
+				: [
+						{
+							key: 'password',
+							label: $t('users.password'),
+							type: 'password',
+							required: true,
+							minlength: 8,
+							hint: $t('users.minimumChars')
+						} as Field
+					])
 		];
 	}
 
-	const payload = (v: Values) => ({ ...v, owner_ids: v.role === 'standard' ? v.owner_ids : [] }) as unknown as UserCreatePayload;
+	const payload = (v: Values) =>
+		({ ...v, owner_ids: v.role === 'standard' ? v.owner_ids : [] }) as unknown as UserCreatePayload;
 
 	const columns = $derived<Column<User>[]>([
 		{ id: 'username', header: $t('users.username'), value: (u) => u.username },
@@ -48,7 +89,11 @@
 		{ id: 'role', header: $t('users.role'), value: role },
 		{ id: 'status', header: $t('common.status'), value: activity, tone }
 	]);
-	const compact = $derived<Compact<User>>({ title: (u) => u.username, subtitle: role, badge: (u) => ({ label: activity(u), tone: tone(u) }) });
+	const compact = $derived<Compact<User>>({
+		title: (u) => u.username,
+		subtitle: role,
+		badge: (u) => ({ label: activity(u), tone: tone(u) })
+	});
 </script>
 
 <ResourcePage
@@ -61,12 +106,34 @@
 	load={(params) => api.users.list(params.toString())}
 	createLabel={$t('users.addUser')}
 	createFields={fields(null)}
-	blank={() => ({ username: '', first_name: '', last_name: '', email: '', role: 'standard', owner_ids: [], password: '' })}
-	create={async (v) => { await api.users.create(payload(v)); await loadOwners(); }}
+	blank={() => ({
+		username: '',
+		first_name: '',
+		last_name: '',
+		email: '',
+		role: 'standard',
+		owner_ids: [],
+		password: ''
+	})}
+	create={async (v) => {
+		await api.users.create(payload(v));
+		await loadOwners();
+	}}
 	editTitle={(u) => u.username}
 	editFields={fields}
-	toForm={(u) => ({ username: u.username, first_name: u.first_name, last_name: u.last_name, email: u.email, role: u.role, owner_ids: [...(u.owner_ids ?? [])], is_active: u.is_active })}
-	update={async (u, v) => { await api.users.update(u.id, payload(v)); await loadOwners(); }}
+	toForm={(u) => ({
+		username: u.username,
+		first_name: u.first_name,
+		last_name: u.last_name,
+		email: u.email,
+		role: u.role,
+		owner_ids: [...(u.owner_ids ?? [])],
+		is_active: u.is_active
+	})}
+	update={async (u, v) => {
+		await api.users.update(u.id, payload(v));
+		await loadOwners();
+	}}
 	remove={(u) => api.users.delete(u.id)}
 	canRemove={(u) => !isSelf(u)}
 	removeMessage={(u) => $t('users.deleteConfirm', { values: { username: u.username } })}

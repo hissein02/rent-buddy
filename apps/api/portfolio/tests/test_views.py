@@ -1,5 +1,6 @@
-import pytest
 from django.urls import reverse
+
+import pytest
 
 from portfolio.tests.factories import OwnerFactory, PropertyFactory
 

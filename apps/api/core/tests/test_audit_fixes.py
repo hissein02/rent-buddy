@@ -1,13 +1,16 @@
 """Regression tests for problems found in the audit."""
+
 import threading
 import time
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db import connection
+
+from rest_framework.test import APIClient
+
 import pytest
 from dateutil.relativedelta import relativedelta
-from django.db import connection
-from rest_framework.test import APIClient
 
 from billing.models import Invoice, InvoiceStatus
 from billing.services import invoice_service
@@ -26,9 +29,13 @@ def make_lease(unit=None, status=LeaseStatus.ACTIVE, **extra):
         prop = Property.objects.create(name="P", owner=owner, address_line1="1", city="N")
         unit = Unit.objects.create(building=prop, name="A")
     values = {
-        "unit": unit, "tenant": Tenant.objects.create(last_name="T", email="t@x.io"),
-        "status": status, "start_date": FIRST - relativedelta(months=3),
-        "rent_unit_price": Decimal("1000"), "created_by": admin, **extra,
+        "unit": unit,
+        "tenant": Tenant.objects.create(last_name="T", email="t@x.io"),
+        "status": status,
+        "start_date": FIRST - relativedelta(months=3),
+        "rent_unit_price": Decimal("1000"),
+        "created_by": admin,
+        **extra,
     }
     return Lease.objects.create(**values)
 
@@ -152,7 +159,8 @@ def test_month_end_leases_keep_their_day(client):
     lease = make_lease(start_date=date(2025, 1, 31))
     client.get(f"{API}/reports/dashboard/")
     starts = list(
-        Invoice.objects.filter(lease=lease).order_by("period_start")
+        Invoice.objects.filter(lease=lease)
+        .order_by("period_start")
         .values_list("period_start", flat=True)[:4]
     )
     assert starts == [date(2025, 1, 31), date(2025, 2, 28), date(2025, 3, 31), date(2025, 4, 30)]
@@ -222,7 +230,9 @@ def test_resetting_a_password_cuts_off_the_current_session_at_once(client):
     url = f"{API}/owners/{owner.pk}/access/"
     client.post(url, {"username": "rel", "password": "firstpassword"})
     anon = APIClient()
-    access = anon.post(f"{API}/auth/login/", {"username": "rel", "password": "firstpassword"}).data["access"]
+    access = anon.post(f"{API}/auth/login/", {"username": "rel", "password": "firstpassword"}).data[
+        "access"
+    ]
     anon.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
     assert anon.get(f"{API}/properties/").status_code == 200
     client.post(url, {"username": "rel", "password": "secondpassword"})

@@ -17,10 +17,20 @@
 
 	const fields = $derived<Field[]>([
 		{ key: 'name', label: $t('properties.propertyName'), required: true },
-		{ key: 'owner', label: $t('properties.owner'), type: 'select', required: true, placeholder: $t('properties.selectOwner'),
-			options: owners.map((o) => ({ value: o.id, label: o.display_name })) },
-		{ key: 'property_type', label: $t('common.type'), type: 'select',
-			options: types.map((v) => ({ value: v, label: $t(`properties.${v}`) })) },
+		{
+			key: 'owner',
+			label: $t('properties.owner'),
+			type: 'select',
+			required: true,
+			placeholder: $t('properties.selectOwner'),
+			options: owners.map((o) => ({ value: o.id, label: o.display_name }))
+		},
+		{
+			key: 'property_type',
+			label: $t('common.type'),
+			type: 'select',
+			options: types.map((v) => ({ value: v, label: $t(`properties.${v}`) }))
+		},
 		{ key: 'address_line1', label: $t('properties.addressLine1'), required: true },
 		{ key: 'address_line2', label: $t('properties.addressLine2') },
 		{ key: 'city', label: $t('properties.city'), half: true, required: true },
@@ -33,9 +43,18 @@
 		{ id: 'owner', header: $t('properties.owner'), value: (p) => p.owner_name },
 		{ id: 'type', header: $t('common.type'), value: typeName },
 		{ id: 'city', header: $t('properties.city'), value: (p) => p.city, sort: 'city' },
-		{ id: 'units', header: $t('properties.units'), value: (p) => String(p.unit_count), align: 'right' }
+		{
+			id: 'units',
+			header: $t('properties.units'),
+			value: (p) => String(p.unit_count),
+			align: 'right'
+		}
 	]);
-	const compact = $derived<Compact<Property>>({ title: (p) => p.name, subtitle: (p) => `${p.city} · ${p.owner_name}`, trailing: (p) => `${p.unit_count} ${$t('properties.units').toLowerCase()}` });
+	const compact = $derived<Compact<Property>>({
+		title: (p) => p.name,
+		subtitle: (p) => `${p.city} · ${p.owner_name}`,
+		trailing: (p) => `${p.unit_count} ${$t('properties.units').toLowerCase()}`
+	});
 </script>
 
 <ResourcePage
@@ -47,7 +66,16 @@
 	load={(params) => api.properties.list(params.toString())}
 	createLabel={$t('properties.addProperty')}
 	createFields={fields}
-	blank={() => ({ name: '', owner: '', property_type: 'residential', address_line1: '', address_line2: '', city: 'Ndjamena', country: 'Tchad', description: '' })}
+	blank={() => ({
+		name: '',
+		owner: '',
+		property_type: 'residential',
+		address_line1: '',
+		address_line2: '',
+		city: 'Ndjamena',
+		country: 'Tchad',
+		description: ''
+	})}
 	create={(v) => api.properties.create(v)}
 	editTitle={(p) => p.name}
 	editSubtitle={(p) => p.full_address}

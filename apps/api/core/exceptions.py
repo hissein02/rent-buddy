@@ -3,6 +3,7 @@ from collections import Counter
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import ProtectedError, RestrictedError
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler, set_rollback
@@ -23,10 +24,7 @@ def _summarize_blockers(protected_objects):
 
 def _blocker_phrase(blockers):
     """'3 invoices and 1 payment' — uses Django's own plural names."""
-    parts = [
-        f"{n} {name if n == 1 else plural}"
-        for name, (n, plural) in sorted(blockers.items())
-    ]
+    parts = [f"{n} {name if n == 1 else plural}" for name, (n, plural) in sorted(blockers.items())]
     if len(parts) == 1:
         return parts[0]
     return ", ".join(parts[:-1]) + f" and {parts[-1]}"
@@ -43,7 +41,7 @@ def custom_exception_handler(exc, context):
 
     # A delete blocked by on_delete=PROTECT/RESTRICT is a conflict the caller can
     # resolve, not a server fault. Say exactly what is holding the record.
-    if isinstance(exc, (ProtectedError, RestrictedError)):
+    if isinstance(exc, ProtectedError | RestrictedError):
         blocked = getattr(exc, "protected_objects", None) or getattr(exc, "restricted_objects", [])
         blockers = _summarize_blockers(blocked)
         model = "record"

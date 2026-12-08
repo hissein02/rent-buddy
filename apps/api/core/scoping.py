@@ -2,6 +2,7 @@
 
 Every other role keeps seeing everything.
 """
+
 from django.db.models import Q
 
 from .models import Role

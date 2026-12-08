@@ -26,7 +26,8 @@
 	}
 
 	async function revoke() {
-		if (!(await confirmAction({ title: $t('access.revokeConfirm'), action: $t('access.revoke') }))) return;
+		if (!(await confirmAction({ title: $t('access.revokeConfirm'), action: $t('access.revoke') })))
+			return;
 		try {
 			await api.owners.revokeAccess(owner.id);
 			account = owner.account_username = null;
@@ -41,11 +42,29 @@
 	<h3 class="text-[17px] font-semibold">{$t('access.title')}</h3>
 	<p class="mb-3 text-[13px] text-muted">{$t('access.hint')}</p>
 	<div class="grid grid-cols-2 gap-3">
-		<input class="input" bind:value={username} placeholder={$t('access.username')} aria-label={$t('access.username')} autocomplete="off" />
-		<input class="input" type="password" bind:value={password} placeholder={$t('access.password')} aria-label={$t('access.password')} autocomplete="new-password" />
+		<input
+			class="input"
+			bind:value={username}
+			placeholder={$t('access.username')}
+			aria-label={$t('access.username')}
+			autocomplete="off"
+		/>
+		<input
+			class="input"
+			type="password"
+			bind:value={password}
+			placeholder={$t('access.password')}
+			aria-label={$t('access.password')}
+			autocomplete="new-password"
+		/>
 	</div>
 	<div class="mt-3 flex flex-wrap gap-2">
-		<button type="button" class="btn-secondary" onclick={grant} disabled={!username || password.length < 8}>
+		<button
+			type="button"
+			class="btn-secondary"
+			onclick={grant}
+			disabled={!username || password.length < 8}
+		>
 			{account ? $t('access.reset') : $t('access.give')}
 		</button>
 		{#if account}

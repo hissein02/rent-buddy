@@ -3,8 +3,19 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
-		Banknote, Building2, CalendarDays, ChartColumn, DoorOpen, Ellipsis, FileText,
-		ChevronsUpDown, LogOut, Settings, ShieldCheck, UserRound, Users
+		Banknote,
+		Building2,
+		CalendarDays,
+		ChartColumn,
+		DoorOpen,
+		Ellipsis,
+		FileText,
+		ChevronsUpDown,
+		LogOut,
+		Settings,
+		ShieldCheck,
+		UserRound,
+		Users
 	} from '@lucide/svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import { locale, t } from 'svelte-i18n';
@@ -69,7 +80,9 @@
 	);
 </script>
 
-<aside class="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-surface px-3 py-4 lg:flex">
+<aside
+	class="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-surface px-3 py-4 lg:flex"
+>
 	<a href="/schedule" class="flex min-w-0 items-center px-2 pb-5">
 		<Logo brand={$brand} size="h-11" />
 	</a>
@@ -97,15 +110,24 @@
 	</nav>
 	<div class="mt-auto border-t border-line pt-2">
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left hover:bg-fill/60 data-[state=open]:bg-fill">
+			<DropdownMenu.Trigger
+				class="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left hover:bg-fill/60 data-[state=open]:bg-fill"
+			>
 				<span class="min-w-0 flex-1">
 					<span class="block truncate font-medium">{name}</span>
-					{#if $currentUser}<span class="block text-[13px] text-muted">{$t(`status.role.${$currentUser.role}`)}</span>{/if}
+					{#if $currentUser}<span class="block text-[13px] text-muted"
+							>{$t(`status.role.${$currentUser.role}`)}</span
+						>{/if}
 				</span>
 				<ChevronsUpDown size={14} class="shrink-0 text-muted" />
 			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
-				<DropdownMenu.Content side="top" align="start" sideOffset={6} class="z-50 w-[13rem] rounded-card border border-line bg-raised p-1 shadow-overlay">
+				<DropdownMenu.Content
+					side="top"
+					align="start"
+					sideOffset={6}
+					class="z-50 w-[13rem] rounded-card border border-line bg-raised p-1 shadow-overlay"
+				>
 					<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings')}>
 						<Settings size={15} class="text-muted" />{$t('nav.settings')}
 					</DropdownMenu.Item>
@@ -118,7 +140,9 @@
 	</div>
 </aside>
 
-<main class="px-4 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6 lg:ml-56 lg:px-8 lg:pb-12 lg:pt-7">
+<main
+	class="px-4 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6 lg:ml-56 lg:px-8 lg:pb-12 lg:pt-7"
+>
 	<div class="mx-auto max-w-6xl">
 		{#if $currentUser}
 			<!-- Dates and amounts are formatted imperatively, so re-create when the style changes. -->
@@ -127,20 +151,32 @@
 	</div>
 </main>
 
-<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+<nav
+	class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+>
 	<ul class="mx-auto flex max-w-lg">
 		{#each tabs as item}
 			{@const active = path.startsWith(item.href)}
 			<li class="flex-1">
-				<a href={item.href} aria-current={active ? 'page' : undefined}
-					class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium {active ? 'text-accent' : 'text-muted'}">
+				<a
+					href={item.href}
+					aria-current={active ? 'page' : undefined}
+					class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium {active
+						? 'text-accent'
+						: 'text-muted'}"
+				>
 					<item.icon size={20} />{$t(item.key)}
 				</a>
 			</li>
 		{/each}
 		<li class="flex-1">
-			<button class="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium
-				{[...overflow, { href: '/settings' }].some((i) => path.startsWith(i.href)) ? 'text-accent' : 'text-muted'}" onclick={() => (more = true)}>
+			<button
+				class="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium
+				{[...overflow, { href: '/settings' }].some((i) => path.startsWith(i.href))
+					? 'text-accent'
+					: 'text-muted'}"
+				onclick={() => (more = true)}
+			>
 				<Ellipsis size={20} />{$t('ui.more')}
 			</button>
 		</li>
@@ -160,7 +196,9 @@
 
 	<p class="mb-2 px-1">
 		<span class="block font-semibold">{name}</span>
-		{#if $currentUser}<span class="text-[13px] text-muted">{$t(`status.role.${$currentUser.role}`)}</span>{/if}
+		{#if $currentUser}<span class="text-[13px] text-muted"
+				>{$t(`status.role.${$currentUser.role}`)}</span
+			>{/if}
 	</p>
 	<ul class="card rows overflow-hidden">
 		<li>

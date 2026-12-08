@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from core.scoping import ScopedRelationsMixin, is_standard, scope_leases, scope_properties
+
 from .models import Note
 
 
@@ -13,8 +14,16 @@ class NoteSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     class Meta:
         model = Note
         fields = [
-            "id", "property", "lease", "date", "category", "body",
-            "shared_with_owner", "author", "can_edit", "created_at",
+            "id",
+            "property",
+            "lease",
+            "date",
+            "category",
+            "body",
+            "shared_with_owner",
+            "author",
+            "can_edit",
+            "created_at",
         ]
         read_only_fields = ["id", "created_at"]
 

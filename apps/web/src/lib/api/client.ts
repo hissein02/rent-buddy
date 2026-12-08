@@ -33,7 +33,8 @@ function storeTokens(storage: Storage, access: string, refresh?: string) {
 	if (refresh) storage.setItem('refresh_token', refresh);
 }
 
-const currentStorage = () => (localStorage.getItem('refresh_token') ? localStorage : sessionStorage);
+const currentStorage = () =>
+	localStorage.getItem('refresh_token') ? localStorage : sessionStorage;
 
 function clearTokens() {
 	localStorage.removeItem('access_token');
@@ -142,10 +143,14 @@ export const api = {
 
 	// Auth
 	login: (username: string, password: string, rememberMe = false) =>
-		apiFetch<{ access: string; refresh: string }>('/auth/login/', {
-			method: 'POST',
-			body: JSON.stringify({ username, password })
-		}, false).then((data) => {
+		apiFetch<{ access: string; refresh: string }>(
+			'/auth/login/',
+			{
+				method: 'POST',
+				body: JSON.stringify({ username, password })
+			},
+			false
+		).then((data) => {
 			setTokens(data.access, data.refresh, rememberMe);
 			return data;
 		}),
@@ -177,8 +182,7 @@ export const api = {
 
 	// Users (admin only)
 	users: {
-		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').User>>(`/users/?${params}`),
+		list: (params = '') => apiFetch<PaginatedResponse<import('./types').User>>(`/users/?${params}`),
 		create: (data: import('./types').UserCreatePayload) =>
 			apiFetch<import('./types').User>('/users/', { method: 'POST', body: JSON.stringify(data) }),
 		update: (id: number, data: import('./types').UserUpdatePayload) =>
@@ -236,8 +240,7 @@ export const api = {
 
 	// Units
 	units: {
-		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').Unit>>(`/units/?${params}`),
+		list: (params = '') => apiFetch<PaginatedResponse<import('./types').Unit>>(`/units/?${params}`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Unit>('/units/', { method: 'POST', body: JSON.stringify(data) }),
 		update: (id: number, data: unknown) =>
@@ -300,7 +303,9 @@ export const api = {
 
 	recordedPayments: {
 		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').RecordedPayment>>(`/reports/payments/?${params}`),
+			apiFetch<PaginatedResponse<import('./types').RecordedPayment>>(
+				`/reports/payments/?${params}`
+			),
 		update: (id: number, data: unknown) =>
 			apiFetch(`/reports/payments/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
 		delete: (id: number) => apiFetch(`/reports/payments/${id}/`, { method: 'DELETE' })
@@ -329,8 +334,7 @@ export const api = {
 	},
 
 	notes: {
-		list: (params = '') =>
-			apiFetch<PaginatedResponse<import('./types').Note>>(`/notes/?${params}`),
+		list: (params = '') => apiFetch<PaginatedResponse<import('./types').Note>>(`/notes/?${params}`),
 		create: (data: unknown) =>
 			apiFetch<import('./types').Note>('/notes/', { method: 'POST', body: JSON.stringify(data) }),
 		update: (id: number, data: unknown) =>

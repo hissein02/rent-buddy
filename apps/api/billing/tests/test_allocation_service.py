@@ -1,6 +1,7 @@
-import pytest
 from datetime import date
 from decimal import Decimal
+
+import pytest
 
 from billing.models import InvoiceStatus
 from billing.services.allocation_service import allocate, remove_allocation

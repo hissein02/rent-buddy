@@ -11,7 +11,12 @@
 		id,
 		invalid = false,
 		label
-	}: { value: string | number | null | undefined; id?: string; invalid?: boolean; label?: string } = $props();
+	}: {
+		value: string | number | null | undefined;
+		id?: string;
+		invalid?: boolean;
+		label?: string;
+	} = $props();
 
 	let input: HTMLInputElement;
 	let focused = $state(false);
@@ -25,7 +30,8 @@
 		const plain = tidy(value);
 		const style = $numberStyle;
 		if (!focused) text = groupNumber(plain, style);
-		else if (parseNumber(input.value, style) !== String(value ?? '')) text = groupNumber(plain, style);
+		else if (parseNumber(input.value, style) !== String(value ?? ''))
+			text = groupNumber(plain, style);
 	});
 
 	function typed() {
@@ -38,7 +44,11 @@
 		text = next;
 		input.value = next;
 		let position = 0;
-		while (position < next.length && parseNumber(next.slice(0, position), $numberStyle).length < meaningful) position++;
+		while (
+			position < next.length &&
+			parseNumber(next.slice(0, position), $numberStyle).length < meaningful
+		)
+			position++;
 		input.setSelectionRange(position, position);
 	}
 </script>

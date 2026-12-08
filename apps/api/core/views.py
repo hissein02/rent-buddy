@@ -1,16 +1,16 @@
 from django.contrib.auth import get_user_model
+
 from rest_framework import generics, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .pagination import StandardPagination
 from .permissions import IsAdminRole
-from .services import delete_account
-from .sessions import end_sessions
 from .serializers import (
     AdminSetPasswordSerializer,
     ChangePasswordSerializer,
@@ -19,6 +19,8 @@ from .serializers import (
     UserSerializer,
     UserUpdateSerializer,
 )
+from .services import delete_account
+from .sessions import end_sessions
 
 User = get_user_model()
 
@@ -28,8 +30,10 @@ MANAGEABLE_USERS = User.objects.exclude(username="system").filter(deleted_at__is
 
 # ── Auth ────────────────────────────────────────────────────────────────
 
+
 class LoginView(TokenObtainPairView):
     """JWT login — returns access + refresh tokens."""
+
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
@@ -37,13 +41,16 @@ class LoginView(TokenObtainPairView):
 
 class LogoutView(APIView):
     """Blacklist the refresh token on logout."""
+
     standard_access = True
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         refresh_token = request.data.get("refresh")
         if not refresh_token:
-            return Response({"detail": "refresh token required."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "refresh token required."}, status=status.HTTP_400_BAD_REQUEST
+            )
         try:
             token = RefreshToken(refresh_token)
             token.blacklist()
@@ -54,6 +61,7 @@ class LogoutView(APIView):
 
 class MeView(APIView):
     """Return the current authenticated user."""
+
     standard_access = True
     permission_classes = [IsAuthenticated]
 
@@ -69,6 +77,7 @@ class MeView(APIView):
 
 class ChangePasswordView(APIView):
     """Any signed-in user changes their own password."""
+
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
@@ -88,8 +97,10 @@ class ChangePasswordView(APIView):
 
 # ── User Management (admin-only) ───────────────────────────────────────
 
+
 class UserListCreateView(generics.ListCreateAPIView):
     """Admin-only: list all users (paginated) / create a new user."""
+
     permission_classes = [IsAuthenticated, IsAdminRole]
     pagination_class = StandardPagination
     queryset = MANAGEABLE_USERS.prefetch_related("owner_records").order_by("username")
@@ -108,6 +119,7 @@ class UserListCreateView(generics.ListCreateAPIView):
 
 class UserDetailView(APIView):
     """Admin-only: retrieve, update, or delete a single user."""
+
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def _get_user(self, pk):
@@ -129,7 +141,10 @@ class UserDetailView(APIView):
 
         # Self-protection: admin cannot deactivate or demote themselves
         if user.pk == request.user.pk:
-            if "is_active" in serializer.validated_data and not serializer.validated_data["is_active"]:
+            if (
+                "is_active" in serializer.validated_data
+                and not serializer.validated_data["is_active"]
+            ):
                 return Response(
                     {"detail": "You cannot deactivate your own account."},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -160,6 +175,7 @@ class UserDetailView(APIView):
 
 class UserSetPasswordView(APIView):
     """Admin-only: set a new password for any user (no old password required)."""
+
     permission_classes = [IsAuthenticated, IsAdminRole]
 
     def post(self, request, pk):

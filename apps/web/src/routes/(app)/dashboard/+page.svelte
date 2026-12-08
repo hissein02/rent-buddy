@@ -27,13 +27,20 @@
 	onMount(load);
 
 	const money = (rows: CurrencyAmount[]) =>
-		rows.length ? rows.map((r) => formatCurrency(r.amount, r.currency)).join(' · ') : formatCurrency(0, 'XAF');
+		rows.length
+			? rows.map((r) => formatCurrency(r.amount, r.currency)).join(' · ')
+			: formatCurrency(0, 'XAF');
 
-	const total = (rows: CurrencyAmount[]) => Number(rows.find((r) => r.currency === 'XAF')?.amount ?? 0);
-	const share = $derived(data && total(data.expected_this_month)
-		? Math.round((total(data.collected_this_month) / total(data.expected_this_month)) * 100)
-		: 0);
-	const occupancy = $derived(data?.total_units ? Math.round((data.occupied_units / data.total_units) * 100) : 0);
+	const total = (rows: CurrencyAmount[]) =>
+		Number(rows.find((r) => r.currency === 'XAF')?.amount ?? 0);
+	const share = $derived(
+		data && total(data.expected_this_month)
+			? Math.round((total(data.collected_this_month) / total(data.expected_this_month)) * 100)
+			: 0
+	);
+	const occupancy = $derived(
+		data?.total_units ? Math.round((data.occupied_units / data.total_units) * 100) : 0
+	);
 
 	// How long the oldest unpaid rent has been late. Not a count of payments: one
 	// payment can cover several months.
@@ -72,13 +79,22 @@
 
 {#if error}
 	<div class="card">
-		<Empty title={error}><button class="btn-secondary" onclick={load}>{$t('common.retry')}</button></Empty>
+		<Empty title={error}
+			><button class="btn-secondary" onclick={load}>{$t('common.retry')}</button></Empty
+		>
 	</div>
 {:else if !data}
 	<div class="card"><Skeleton rows={6} /></div>
 {:else}
 	{#snippet meter(value: number, label: string)}
-		<div class="mt-3 h-1 overflow-hidden rounded-full bg-fill" role="progressbar" aria-valuenow={value} aria-valuemin="0" aria-valuemax="100" aria-label={label}>
+		<div
+			class="mt-3 h-1 overflow-hidden rounded-full bg-fill"
+			role="progressbar"
+			aria-valuenow={value}
+			aria-valuemin="0"
+			aria-valuemax="100"
+			aria-label={label}
+		>
 			<div class="h-full rounded-full bg-chart" style="width: {value}%"></div>
 		</div>
 	{/snippet}
@@ -86,23 +102,33 @@
 	<div class="card grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
 		<section class="p-4">
 			<h2 class="text-[13px] font-medium text-muted">{$t('rent.collectedThisMonth')}</h2>
-			<p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{money(data.collected_this_month)}</p>
+			<p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+				{money(data.collected_this_month)}
+			</p>
 			<p class="text-[13px] text-muted">{$t('rent.outOf')} {money(data.expected_this_month)}</p>
 			{@render meter(share, $t('rent.collectedThisMonth'))}
 		</section>
 		<section class="p-4">
 			<h2 class="text-[13px] font-medium text-muted">{$t('rent.status.overdue')}</h2>
-			<p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums {data.overdue.length ? 'text-bad' : ''}">
+			<p
+				class="mt-1 text-2xl font-semibold tracking-tight tabular-nums {data.overdue.length
+					? 'text-bad'
+					: ''}"
+			>
 				{money(data.overdue_total)}
 			</p>
-			<p class="text-[13px] text-muted">{$t('overview.payments', { values: { count: data.overdue.length } })}</p>
+			<p class="text-[13px] text-muted">
+				{$t('overview.payments', { values: { count: data.overdue.length } })}
+			</p>
 		</section>
 		<section class="p-4">
 			<h2 class="text-[13px] font-medium text-muted">{$t('rent.occupancy')}</h2>
 			<p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
 				{data.occupied_units}<span class="text-muted"> / {data.total_units}</span>
 			</p>
-			<p class="text-[13px] text-muted">{$t('overview.vacant', { values: { count: data.total_units - data.occupied_units } })}</p>
+			<p class="text-[13px] text-muted">
+				{$t('overview.vacant', { values: { count: data.total_units - data.occupied_units } })}
+			</p>
 			{@render meter(occupancy, $t('rent.occupancy'))}
 		</section>
 	</div>
@@ -119,10 +145,14 @@
 						<button class="row" onclick={() => pay(oldest)}>
 							<span class="min-w-0 flex-1">
 								<span class="block truncate font-medium">{oldest.tenant}</span>
-								<span class="block truncate text-[13px] text-muted">{oldest.unit} · {oldest.property}</span>
+								<span class="block truncate text-[13px] text-muted"
+									>{oldest.unit} · {oldest.property}</span
+								>
 							</span>
 							<span class="shrink-0 text-right">
-								<span class="block font-medium tabular-nums text-bad">{formatCurrency(debt.balance, oldest.currency)}</span>
+								<span class="block font-medium tabular-nums text-bad"
+									>{formatCurrency(debt.balance, oldest.currency)}</span
+								>
 								<span class="block text-[13px] text-muted">{late(oldest.due_date)}</span>
 							</span>
 							<ChevronRight size={16} class="shrink-0 text-muted/60" />
@@ -140,7 +170,9 @@
 					<li class="flex items-center gap-3 px-5 py-3">
 						<span class="min-w-0 flex-1">
 							<span class="block truncate font-medium">{lease.tenant}</span>
-							<span class="block truncate text-[13px] text-muted">{lease.unit} · {lease.property}</span>
+							<span class="block truncate text-[13px] text-muted"
+								>{lease.unit} · {lease.property}</span
+							>
 						</span>
 						<span class="shrink-0 text-sm text-muted">{formatDate(lease.end_date)}</span>
 					</li>
@@ -152,4 +184,10 @@
 	</div>
 {/if}
 
-<PaymentSheet bind:rent ondone={() => { changes++; load(); }} />
+<PaymentSheet
+	bind:rent
+	ondone={() => {
+		changes++;
+		load();
+	}}
+/>

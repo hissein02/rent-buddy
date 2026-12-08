@@ -1,6 +1,6 @@
 from rest_framework.routers import DefaultRouter
 
-from .views import TenantViewSet, LeaseViewSet
+from .views import LeaseViewSet, TenantViewSet
 
 router = DefaultRouter()
 router.register("tenants", TenantViewSet, basename="tenant")

@@ -1,6 +1,7 @@
 import os
 
 from django.core.exceptions import ValidationError
+
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -20,6 +21,7 @@ def _branding(info: CompanyInfo) -> dict:
 
 class BrandingView(APIView):
     """Name and logo, public so the sign-in page can show them."""
+
     standard_access = True
     permission_classes = []
     authentication_classes = []
@@ -42,6 +44,7 @@ class CompanyInfoView(APIView):
 
 class CompanyLogoView(APIView):
     """POST to upload a logo, DELETE to go back to the default one."""
+
     permission_classes = [IsAuthenticated, IsAdminRole]
     parser_classes = [MultiPartParser, FormParser]
 

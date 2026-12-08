@@ -1,10 +1,11 @@
 from datetime import date, timedelta
-from typing import Optional
 
-from dateutil.relativedelta import relativedelta
 from django.db import transaction
 
-from audit.models import AuditLog, AuditAction
+from dateutil.relativedelta import relativedelta
+
+from audit.models import AuditAction, AuditLog
+
 from .models import Lease, LeaseStatus
 
 
@@ -18,7 +19,7 @@ def following_period_start(lease: Lease, period_start: date) -> date:
     return following
 
 
-def get_next_invoice_period_start(lease: Lease) -> Optional[date]:
+def get_next_invoice_period_start(lease: Lease) -> date | None:
     """Start of the next period to record, or None if nothing is due yet."""
     if lease.status != LeaseStatus.ACTIVE:
         return None
@@ -181,10 +182,12 @@ def force_delete_lease(lease: Lease, actor, reason: str = "") -> dict:
 
     with transaction.atomic():
         records = _lease_records(lease)
-        snapshot = to_jsonable({
-            "lease": Lease.objects.filter(pk=lease.pk).values().get(),
-            **{name: list(rows.values()) for name, rows in records.items()},
-        })
+        snapshot = to_jsonable(
+            {
+                "lease": Lease.objects.filter(pk=lease.pk).values().get(),
+                **{name: list(rows.values()) for name, rows in records.items()},
+            }
+        )
         lease_repr, lease_id = str(lease), str(lease.pk)
 
         # Dependency order: allocations hold both invoices and payments.

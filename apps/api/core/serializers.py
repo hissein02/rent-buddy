@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+
 from rest_framework import serializers
 
 from portfolio.models import Owner
@@ -35,8 +36,15 @@ class UserSerializer(OwnerLinksMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "email", "first_name", "last_name", "role",
-            "is_active", "date_joined", "owner_ids",
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+            "is_active",
+            "date_joined",
+            "owner_ids",
         ]
         read_only_fields = ["id", "date_joined"]
 
@@ -47,8 +55,16 @@ class MeSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "role", "first_name", "last_name", "email",
-            "language", "theme", "start_page", "number_format",
+            "id",
+            "username",
+            "role",
+            "first_name",
+            "last_name",
+            "email",
+            "language",
+            "theme",
+            "start_page",
+            "number_format",
         ]
         read_only_fields = ["id", "username", "role"]
 
@@ -81,8 +97,15 @@ class UserUpdateSerializer(OwnerLinksMixin, serializers.ModelSerializer):
     class Meta:
         model = User
         fields = [
-            "id", "username", "email", "first_name", "last_name",
-            "role", "is_active", "date_joined", "owner_ids",
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+            "is_active",
+            "date_joined",
+            "owner_ids",
         ]
         read_only_fields = ["id", "date_joined"]
 
@@ -110,6 +133,7 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class AdminSetPasswordSerializer(serializers.Serializer):
     """Admin resets another user's password – no old password needed."""
+
     new_password = serializers.CharField(write_only=True, min_length=8)
 
     def validate_new_password(self, value):

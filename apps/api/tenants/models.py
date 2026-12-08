@@ -29,14 +29,14 @@ class Tenant(models.Model):
     class Meta:
         ordering = ["last_name", "first_name", "company_name"]
 
+    def __str__(self):
+        return self.display_name
+
     @property
     def display_name(self):
         if self.is_company:
             return self.company_name or f"Company #{self.pk}"
         return f"{self.first_name} {self.last_name}".strip() or f"Tenant #{self.pk}"
-
-    def __str__(self):
-        return self.display_name
 
 
 class Currency(models.TextChoices):
@@ -99,10 +99,10 @@ class Lease(models.Model):
     class Meta:
         ordering = ["-created_at"]
 
+    def __str__(self):
+        return f"Lease #{self.pk} \u2013 {self.tenant.display_name} @ {self.unit}"
+
     @property
     def rent_period_total(self):
         """Amount invoiced for one billing period: unit price x quantity."""
         return self.rent_unit_price * self.billing_interval_months
-
-    def __str__(self):
-        return f"Lease #{self.pk} \u2013 {self.tenant.display_name} @ {self.unit}"
