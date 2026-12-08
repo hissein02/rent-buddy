@@ -5,7 +5,7 @@
     "portfolio": "Portefeuille",
     "analytics": "Analyses",
     "settings": "Paramètres",
-    "dashboard": "Tableau de bord",
+    "dashboard": "Aperçu",
     "schedule": "Calendrier",
     "invoices": "Factures",
     "payments": "Paiements",
@@ -166,7 +166,7 @@
     "password": "Mot de passe",
     "signIn": "Se connecter",
     "signingIn": "Connexion…",
-    "rememberMe": "Se souvenir de moi (12 heures)",
+    "rememberMe": "Se souvenir de moi pendant 30 jours",
     "error": "Connexion échouée. Vérifiez vos identifiants.",
     "tagline": "Gérez vos propriétés",
     "taglineSubtitle": "Accès sécurisé à votre portefeuille immobilier",
@@ -175,7 +175,8 @@
     "hidePassword": "Masquer le mot de passe",
     "show": "Afficher",
     "hide": "Masquer",
-    "wrongCredentials": "Identifiant ou mot de passe incorrect."
+    "wrongCredentials": "Identifiant ou mot de passe incorrect.",
+    "signInTitle": "Connectez-vous à votre compte"
   },
   "dashboard": {
     "title": "Tableau de bord",
@@ -236,7 +237,9 @@
     "searchPlaceholder": "Rechercher des propriétés…",
     "created": "Propriété créée",
     "updated": "Propriété mise à jour",
-    "deleted": "Propriété supprimée"
+    "deleted": "Propriété supprimée",
+    "industrial": "Industriel",
+    "land": "Terrain"
   },
   "units": {
     "title": "Logements",
@@ -271,7 +274,9 @@
     "office": "Bureau",
     "shop": "Boutique",
     "warehouse": "Entrepôt",
-    "other": "Autre"
+    "other": "Autre",
+    "villa": "Villa",
+    "parking": "Parking"
   },
   "owners": {
     "title": "Propriétaires",
@@ -387,30 +392,11 @@
     "exportXlsx": "Factures (Excel)"
   },
   "payments": {
-    "title": "Paiements",
-    "subtitle": "Suivez les paiements de loyer",
-    "addPayment": "Ajouter un paiement",
-    "newPayment": "Nouveau paiement",
-    "paymentDate": "Date de paiement",
-    "amount": "Montant",
-    "method": "Mode de paiement",
-    "reference": "Référence",
-    "tenant": "Locataire",
-    "invoice": "Facture",
-    "selectInvoice": "Sélectionner une facture…",
-    "noPayments": "Aucun paiement trouvé",
-    "searchPlaceholder": "Rechercher des paiements…",
-    "exportCsv": "Exporter CSV",
-    "cash": "Espèces",
-    "bank_transfer": "Virement bancaire",
-    "mobile_money": "Mobile Money",
-    "cheque": "Chèque",
-    "other": "Autre",
-    "status": "Statut",
-    "voidPayment": "Annuler le paiement",
-    "voidConfirm": "Voulez-vous vraiment annuler ce paiement ?",
-    "voided": "Paiement annulé",
-    "created": "Paiement enregistré"
+    "rentFor": "Loyer de",
+    "recordedBy": "Saisi par",
+    "none": "Aucun paiement enregistré.",
+    "upTo": "Jusqu'à {amount} pour cette période.",
+    "deleteMessage": "Le paiement est supprimé et le loyer de {month} redevient dû."
   },
   "deposits": {
     "title": "Cautions",
@@ -461,7 +447,7 @@
     "exportPaymentsXlsx": "Paiements (Excel)"
   },
   "schedule": {
-    "title": "Calendrier des paiements",
+    "title": "Calendrier",
     "subtitle": "Vue de toutes les unités",
     "view6m": "6 mois",
     "view12m": "12 mois",
@@ -920,5 +906,68 @@
     "new": "Nouveau mot de passe",
     "repeat": "Répéter le nouveau mot de passe",
     "done": "Mot de passe modifié. Les autres appareils ont été déconnectés."
+  },
+  "ui": {
+    "saved": "Enregistré",
+    "deleted": "Supprimé",
+    "cannotBeUndone": "Cette action est irréversible.",
+    "more": "Plus",
+    "today": "Aujourd'hui",
+    "leftToPay": "Reste à payer",
+    "paymentRecorded": "Paiement enregistré",
+    "paymentUndone": "Paiement annulé",
+    "paidEvery": "Paiement",
+    "endLease": "Mettre fin au bail"
+  },
+  "overview": {
+    "collected": "Encaissé",
+    "outstanding": "Restant",
+    "due": "À payer",
+    "rentByMonth": "Loyers par mois",
+    "payments": "{count, plural, =0 {Aucun retard} one {# paiement en retard} other {# paiements en retard}}",
+    "vacant": "{count, plural, =0 {Tout est loué} one {# logement libre} other {# logements libres}}",
+    "noneEnding": "Aucun bail ne se termine dans les 60 jours.",
+    "noSchedule": "Ajoutez un bail pour suivre les loyers.",
+    "nothingThisMonth": "Aucun loyer à payer ce mois-ci.",
+    "collectedThisYear": "Encaissé cette année",
+    "collectedIn": "Encaissé en {year}",
+    "year": "Année",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "noRentThatYear": "Aucun loyer prévu cette année-là.",
+    "ofDue": "{share} % des {amount} prévus",
+    "late": {
+      "month": "{count} mois de retard · depuis le {date}",
+      "day": "{count, plural, one {# jour} other {# jours}} de retard · depuis le {date}"
+    }
+  },
+  "settings": {
+    "profile": "Profil",
+    "display": "Affichage",
+    "displayHint": "Enregistré sur votre compte, il vous suit sur tous vos appareils.",
+    "theme": "Apparence",
+    "themes": {
+      "light": "Clair",
+      "dark": "Sombre",
+      "system": "Comme l'appareil"
+    },
+    "language": "Langue",
+    "startPage": "Ouvrir l'application sur",
+    "security": "Sécurité",
+    "securityHint": "Changer le mot de passe déconnecte vos autres appareils.",
+    "organisation": "Organisation",
+    "organisationHint": "Le nom et le logo vus par tous, y compris à la connexion.",
+    "appName": "Nom de l'application",
+    "logo": "Logo",
+    "numbers": "Format des nombres",
+    "numberStyles": {
+      "us": "États-Unis",
+      "fr": "Français"
+    }
+  },
+  "date": {
+    "openCalendar": "Ouvrir le calendrier",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant"
   }
 }

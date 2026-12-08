@@ -1,135 +1,137 @@
 <script lang="ts">
+	import { Pencil, Trash2 } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type { Note, NoteCategory } from '$lib/api/types';
 	import { currentUser } from '$lib/stores/auth';
-	import { formatDate } from '$lib/utils/format';
+	import { confirmAction } from '$lib/ui/confirm.svelte';
+	import DateField from '$lib/ui/DateField.svelte';
+	import Segmented from '$lib/ui/Segmented.svelte';
+	import { formatDate, today } from '$lib/utils/format';
 
 	/** Exactly one of the two. */
-	export let property: number | null = null;
-	export let lease: number | null = null;
+	let { property = null, lease = null }: { property?: number | null; lease?: number | null } = $props();
 
 	const categories: NoteCategory[] = ['general', 'maintenance', 'contract'];
-	const today = () => new Date().toLocaleDateString('en-CA');
-	const blank = () => ({
-		date: today(),
-		category: 'general' as NoteCategory,
-		body: '',
-		shared_with_owner: false
-	});
 
-	let notes: Note[] = [];
-	let form = blank();
-	let editingId: number | null = null;
-	let saving = false;
-	let error = '';
+	let notes = $state<Note[]>([]);
+	let composing = $state(false);
+	let editingId = $state<number | null>(null);
+	let date = $state(today());
+	let category = $state<string>('general');
+	let body = $state('');
+	let shared = $state(false);
+	let saving = $state(false);
+	let error = $state('');
 
-	$: isOwner = $currentUser?.role === 'owner';
-	$: target = property ? `property=${property}` : `lease=${lease}`;
-	$: load(target);
+	const isOwner = $derived($currentUser?.role === 'owner');
+	const query = $derived(property ? `property=${property}` : `lease=${lease}`);
 
-	async function load(query: string) {
+	function reset() {
+		composing = false;
 		editingId = null;
-		form = blank();
-		error = '';
+		date = today();
+		category = 'general';
+		body = '';
+		shared = false;
+	}
+
+	async function load(target: string) {
 		try {
-			notes = (await api.notes.list(`${query}&page_size=1000`)).results;
+			notes = (await api.notes.list(`${target}&page_size=1000`)).results;
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Error';
+			error = e instanceof Error ? e.message : String(e);
 		}
 	}
+
+	$effect(() => {
+		load(query);
+	});
 
 	async function run(action: () => Promise<unknown>) {
 		saving = true;
 		error = '';
 		try {
 			await action();
-			await load(target);
+			reset();
+			await load(query);
 		} catch (e) {
-			error = e instanceof Error ? e.message : 'Error';
+			error = e instanceof Error ? e.message : String(e);
 		} finally {
 			saving = false;
 		}
 	}
 
 	function save() {
-		const data = { ...form, property, lease };
+		const data = { property, lease, date, category, body, shared_with_owner: shared };
 		run(() => (editingId ? api.notes.update(editingId, data) : api.notes.create(data)));
 	}
 
 	function edit(note: Note) {
 		editingId = note.id;
-		form = {
-			date: note.date,
-			category: note.category,
-			body: note.body,
-			shared_with_owner: note.shared_with_owner
-		};
+		date = note.date;
+		category = note.category;
+		body = note.body;
+		shared = note.shared_with_owner;
+		composing = true;
 	}
 
-	function remove(note: Note) {
-		if (confirm($t('common.confirmDelete'))) run(() => api.notes.delete(note.id));
+	async function destroy(note: Note) {
+		if (await confirmAction({ title: $t('common.confirmDelete'), action: $t('common.delete') }))
+			run(() => api.notes.delete(note.id));
 	}
 </script>
 
-<section class="mt-6 border-t border-gray-200 pt-4">
-	<h3 class="mb-3 text-sm font-semibold text-gray-900">{$t('notes.title')}</h3>
+<section class="mt-8">
+	<div class="mb-2 flex items-center justify-between">
+		<h3 class="text-[17px] font-semibold">{$t('notes.title')}</h3>
+		{#if !composing}
+			<button type="button" class="btn-plain" onclick={() => (composing = true)}>{$t('notes.add')}</button>
+		{/if}
+	</div>
 
-			<div class="mb-4 space-y-2 bg-gray-50 p-3">
-			<div class="grid grid-cols-2 gap-2">
-				<input class="input" type="date" bind:value={form.date} aria-label={$t('notes.date')} />
-				<select class="input" bind:value={form.category} aria-label={$t('notes.category')}>
-					{#each categories as c}<option value={c}>{$t(`notes.categories.${c}`)}</option>{/each}
-				</select>
-			</div>
-			<textarea class="input" rows="2" bind:value={form.body} placeholder={$t('notes.placeholder')}
-			></textarea>
-			<div class="flex items-center justify-between gap-2">
-				{#if !isOwner}
-					<label class="flex items-center gap-2 text-xs text-gray-600">
-						<input type="checkbox" bind:checked={form.shared_with_owner} />
-						{$t('notes.share')}
-					</label>
-				{:else}
-					<span></span>
-				{/if}
-				<div class="flex gap-2">
-					{#if editingId}
-						<button class="btn-secondary btn-sm" on:click={() => load(target)}>
-							{$t('common.cancel')}
-						</button>
-					{/if}
-					<button class="btn-primary btn-sm" on:click={save} disabled={saving || !form.body.trim()}>
-						{editingId ? $t('common.saveChanges') : $t('notes.add')}
-					</button>
-				</div>
+	{#if composing}
+		<div class="card mb-3 space-y-3 p-3">
+			<Segmented
+				bind:value={category}
+				label={$t('notes.category')}
+				options={categories.map((c) => ({ value: c, label: $t(`notes.categories.${c}`) }))}
+			/>
+			<textarea class="input" rows="3" bind:value={body} placeholder={$t('notes.placeholder')} aria-label={$t('notes.title')}></textarea>
+			<DateField bind:value={date} label={$t('notes.date')} />
+			{#if !isOwner}
+				<label class="flex min-h-9 items-center gap-2 text-sm">
+					<input type="checkbox" bind:checked={shared} />{$t('notes.share')}
+				</label>
+			{/if}
+			<div class="flex justify-end gap-2">
+				<button type="button" class="btn-secondary" onclick={reset}>{$t('common.cancel')}</button>
+				<button type="button" class="btn-primary" onclick={save} disabled={saving || !body.trim() || !date}>
+					{editingId ? $t('common.save') : $t('notes.add')}
+				</button>
 			</div>
 		</div>
+	{/if}
 
-	{#if error}<p class="mb-2 text-sm text-red-600">{error}</p>{/if}
+	{#if error}<p role="alert" class="mb-2 text-sm text-bad">{error}</p>{/if}
 
-	<ul class="space-y-2">
+	<ul class="card rows overflow-hidden">
 		{#each notes as note (note.id)}
-			<li class="border border-gray-100 p-3">
-				<div class="flex items-center justify-between gap-2 text-xs text-gray-500">
-					<span>
-						<strong class="text-gray-800">{formatDate(note.date)}</strong>
-						· {$t(`notes.categories.${note.category}`)} · {note.author}
+			<li class="flex items-start gap-2 px-4 py-3">
+				<div class="min-w-0 flex-1">
+					<p class="whitespace-pre-wrap break-words">{note.body}</p>
+					<p class="mt-1 text-[13px] text-muted">
+						{formatDate(note.date)} · {$t(`notes.categories.${note.category}`)} · {note.author}
 						{#if !isOwner && note.shared_with_owner}· {$t('notes.shared')}{/if}
-					</span>
-					{#if note.can_edit}
-						<span class="flex gap-2">
-							<button class="hover:underline" on:click={() => edit(note)}>{$t('notes.edit')}</button>
-							<button class="text-red-700 hover:underline" on:click={() => remove(note)}>
-								{$t('common.delete')}
-							</button>
-						</span>
-					{/if}
+					</p>
 				</div>
-				<p class="mt-1 whitespace-pre-wrap text-sm text-gray-800">{note.body}</p>
+				{#if note.can_edit}
+					<button type="button" class="btn-icon" onclick={() => edit(note)} aria-label={$t('notes.edit')}><Pencil size={15} /></button>
+					<button type="button" class="btn-icon" onclick={() => destroy(note)} aria-label={$t('common.delete')}><Trash2 size={15} /></button>
+				{/if}
 			</li>
 		{:else}
-			<li class="text-sm text-gray-400">{$t('notes.empty')}</li>
+			<li class="px-4 py-3 text-sm text-muted">{$t('notes.empty')}</li>
 		{/each}
 	</ul>
 </section>

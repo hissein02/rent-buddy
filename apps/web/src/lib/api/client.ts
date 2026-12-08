@@ -5,7 +5,8 @@ import type { PaginatedResponse } from './types';
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 
 const SESSION_EXPIRY_KEY = 'session_expires_at';
-const REMEMBER_ME_DURATION_MS = 12 * 60 * 60 * 1000; // 12 hours
+const REMEMBER_ME_DAYS = 30;
+const REMEMBER_ME_DURATION_MS = REMEMBER_ME_DAYS * 24 * 60 * 60 * 1000;
 
 function getAccessToken(): string | null {
 	if (!browser) return null;
@@ -17,14 +18,22 @@ function getRefreshToken(): string | null {
 	return localStorage.getItem('refresh_token') || sessionStorage.getItem('refresh_token');
 }
 
+/** Store the tokens of a fresh sign-in. The 30 days count from here. */
 function setTokens(access: string, refresh?: string, rememberMe = false) {
-	const storage = rememberMe ? localStorage : sessionStorage;
-	storage.setItem('access_token', access);
-	if (refresh) storage.setItem('refresh_token', refresh);
+	clearTokens(); // nothing left over from an earlier sign-in
 	if (rememberMe) {
 		localStorage.setItem(SESSION_EXPIRY_KEY, String(Date.now() + REMEMBER_ME_DURATION_MS));
 	}
+	storeTokens(rememberMe ? localStorage : sessionStorage, access, refresh);
 }
+
+/** Replace the tokens of the current session without extending it. */
+function storeTokens(storage: Storage, access: string, refresh?: string) {
+	storage.setItem('access_token', access);
+	if (refresh) storage.setItem('refresh_token', refresh);
+}
+
+const currentStorage = () => (localStorage.getItem('refresh_token') ? localStorage : sessionStorage);
 
 function clearTokens() {
 	localStorage.removeItem('access_token');
@@ -60,9 +69,7 @@ async function refreshAccessToken(): Promise<string | null> {
 	}
 
 	const data = await res.json();
-	// Preserve the original storage: if token was in localStorage, keep rememberMe=true
-	const wasRemembered = browser && !!localStorage.getItem('refresh_token');
-	setTokens(data.access, data.refresh, wasRemembered);
+	storeTokens(currentStorage(), data.access, data.refresh);
 	return data.access;
 }
 
@@ -119,8 +126,19 @@ async function apiFetch<T = unknown>(
 
 export const api = {
 	// Public - no auth required
-	branding: () =>
-		apiFetch<{ display_name: string; logo_url: string | null }>('/branding/'),
+	branding: () => apiFetch<import('./types').Branding>('/branding/'),
+
+	// App name and logo (admin only)
+	company: {
+		update: (data: { display_name: string }) =>
+			apiFetch('/settings/company/', { method: 'PUT', body: JSON.stringify(data) }),
+		uploadLogo: (file: File) => {
+			const body = new FormData();
+			body.append('logo', file);
+			return apiFetch('/settings/company/logo/', { method: 'POST', body });
+		},
+		deleteLogo: () => apiFetch('/settings/company/logo/', { method: 'DELETE' })
+	},
 
 	// Auth
 	login: (username: string, password: string, rememberMe = false) =>
@@ -142,16 +160,19 @@ export const api = {
 
 	me: () => apiFetch<import('./types').User>('/auth/me/'),
 
+	updateMe: (changes: Partial<import('./types').User>) =>
+		apiFetch<import('./types').User>('/auth/me/', {
+			method: 'PATCH',
+			body: JSON.stringify(changes)
+		}),
+
 	changePassword: async (oldPassword: string, newPassword: string) => {
 		const tokens = await apiFetch<{ access: string; refresh: string }>('/auth/change-password/', {
 			method: 'POST',
 			body: JSON.stringify({ old_password: oldPassword, new_password: newPassword })
 		});
-		// The old tokens are now dead. Replace them where they were stored, without
-		// extending a "remember me" session.
-		const storage = localStorage.getItem('refresh_token') ? localStorage : sessionStorage;
-		storage.setItem('access_token', tokens.access);
-		storage.setItem('refresh_token', tokens.refresh);
+		// The old tokens are now dead.
+		storeTokens(currentStorage(), tokens.access, tokens.refresh);
 	},
 
 	// Users (admin only)
@@ -287,9 +308,19 @@ export const api = {
 			})
 	},
 
+	recordedPayments: {
+		list: (params = '') =>
+			apiFetch<PaginatedResponse<import('./types').RecordedPayment>>(`/reports/payments/?${params}`),
+		update: (id: number, data: unknown) =>
+			apiFetch(`/reports/payments/${id}/`, { method: 'PATCH', body: JSON.stringify(data) }),
+		delete: (id: number) => apiFetch(`/reports/payments/${id}/`, { method: 'DELETE' })
+	},
+
 	// Payment schedule and dashboard
 	reports: {
 		dashboard: () => apiFetch<import('./types').DashboardKPI>('/reports/dashboard/'),
+		yearly: (year?: number) =>
+			apiFetch<import('./types').YearlyRent>(`/reports/yearly/${year ? `?year=${year}` : ''}`),
 		schedule: (params = '') =>
 			apiFetch<import('./types').PaymentSchedule>(`/reports/payment-schedule/?${params}`)
 	},

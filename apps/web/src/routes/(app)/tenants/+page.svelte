@@ -1,315 +1,47 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import type { Tenant } from '$lib/api/types';
+	import type { Column, Compact } from '$lib/ui/table';
+	import { Users } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
-	import type { Tenant } from '$lib/api/types';
+	import ResourcePage from '$lib/components/ResourcePage.svelte';
 	import { currentUser } from '$lib/stores/auth';
-	import DataTable from '$lib/components/DataTable.svelte';
-	import Pagination from '$lib/components/Pagination.svelte';
-	import Modal from '$lib/components/Modal.svelte';
-	import Drawer from '$lib/components/Drawer.svelte';
+	import type { Field } from '$lib/ui/forms';
 
-	let tenants: Tenant[] = [];
-	let count = 0;
-	let page = 1;
-	let loading = true;
-	let error = '';
-	let search = '';
+	const fields = $derived<Field[]>([
+		{ key: 'is_company', label: $t('tenants.isCompany'), type: 'toggle' },
+		{ key: 'company_name', label: $t('tenants.companyName'), required: true, show: (v) => v.is_company },
+		{ key: 'first_name', label: $t('tenants.firstName'), half: true, show: (v) => !v.is_company },
+		{ key: 'last_name', label: $t('tenants.lastName'), half: true, show: (v) => !v.is_company },
+		{ key: 'email', label: $t('common.email'), type: 'email', required: true },
+		{ key: 'phone', label: $t('common.phone'), type: 'tel' },
+		{ key: 'id_number', label: $t('tenants.idNumber') },
+		{ key: 'address', label: $t('common.address'), type: 'textarea' },
+		...($currentUser?.role === 'admin' ? [{ key: 'notes', label: $t('common.notes'), type: 'textarea' } as Field] : [])
+	]);
 
-	// Create modal
-	let showModal = false;
-	let form = {
-		first_name: '',
-		last_name: '',
-		email: '',
-		phone: '',
-		is_company: false,
-		company_name: ''
-	};
-	let saving = false;
-
-	// Edit drawer
-	let showDrawer = false;
-	let editTenant: Tenant | null = null;
-	let editForm = {
-		first_name: '',
-		last_name: '',
-		company_name: '',
-		is_company: false,
-		email: '',
-		phone: '',
-		id_number: '',
-		address: '',
-		notes: ''
-	};
-	let editSaving = false;
-
-	async function confirmDelete() {
-		if (!editTenant) return;
-		deleting = true;
-		error = '';
-		try {
-			await api.tenants.delete(editTenant.id);
-			showDrawer = false;
-			showDeleteConfirm = false;
-			await load();
-		} catch (e) {
-			// A 409 carries a message naming exactly what still references this record.
-			error = e instanceof Error ? e.message : 'Error';
-			showDeleteConfirm = false;
-		} finally {
-			deleting = false;
-		}
-	}
-
-
-	let showDeleteConfirm = false;
-	let deleting = false;
-
-	async function load() {
-		loading = true;
-		try {
-			const params = new URLSearchParams({ page: String(page), page_size: '25' });
-			if (search) params.set('search', search);
-			const res = await api.tenants.list(params.toString());
-			tenants = res.results;
-			count = res.count;
-		} catch (e) {
-			error = e instanceof Error ? e.message : 'Error';
-		} finally {
-			loading = false;
-		}
-	}
-
-	onMount(load);
-
-	async function save() {
-		saving = true;
-		try {
-			await api.tenants.create(form);
-			showModal = false;
-			form = { first_name: '', last_name: '', email: '', phone: '', is_company: false, company_name: '' };
-			await load();
-		} catch (e) {
-			error = e instanceof Error ? e.message : 'Error';
-		} finally {
-			saving = false;
-		}
-	}
-
-	function openDrawer(tenant: Tenant) {
-		error = '';
-		editTenant = tenant;
-		editForm = {
-			first_name: tenant.first_name,
-			last_name: tenant.last_name,
-			company_name: tenant.company_name,
-			is_company: tenant.is_company,
-			email: tenant.email,
-			phone: tenant.phone,
-			id_number: tenant.id_number ?? '',
-			address: tenant.address ?? '',
-			notes: tenant.notes ?? ''
-		};
-		showDeleteConfirm = false;
-		showDrawer = true;
-	}
-
-	async function saveEdit() {
-		if (!editTenant) return;
-		editSaving = true;
-		try {
-			await api.tenants.update(editTenant.id, editForm);
-			showDrawer = false;
-			await load();
-		} catch (e) {
-			error = e instanceof Error ? e.message : 'Error';
-		} finally {
-			editSaving = false;
-		}
-	}
+	const columns = $derived<Column<Tenant>[]>([
+		{ id: 'name', header: $t('common.name'), value: (x) => x.display_name, sort: 'last_name' },
+		{ id: 'email', header: $t('common.email'), value: (x) => x.email || '–' },
+		{ id: 'phone', header: $t('common.phone'), value: (x) => x.phone || '–' }
+	]);
+	const compact = $derived<Compact<Tenant>>({ title: (x) => x.display_name, subtitle: (x) => x.phone || x.email });
 </script>
 
-<svelte:head><title>{$t('tenants.title')} – RealEstate</title></svelte:head>
-
-<div class="space-y-4">
-	<!-- Hero -->
-	<div class="px-6 py-5" style="background: #031927">
-		<div class="flex items-start justify-between gap-4">
-			<div>
-				<h1 class="text-2xl font-bold text-white">{$t('tenants.title')}</h1>
-				<p class="mt-1 text-sm" style="color: #9dd1f1">{$t('tenants.subtitle')}</p>
-			</div>
-							<div class="flex-shrink-0">
-					<button
-						on:click={() => (showModal = true)}
-						class="btn-on-dark"
-					>+ {$t('tenants.addTenant')}</button>
-				</div>
-		</div>
-	</div>
-
-	<!-- Controls -->
-	<div class="flex items-center gap-3">
-		<input
-			type="text"
-			class="input max-w-xs"
-			placeholder={$t('tenants.searchPlaceholder')}
-			bind:value={search}
-			on:input={() => { page = 1; load(); }}
-		/>
-	</div>
-
-	{#if error}<div class="text-sm text-red-600">{error}</div>{/if}
-
-	<DataTable {loading} empty={tenants.length === 0}>
-		<svelte:fragment slot="head">
-			<tr>
-				<th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{$t('tenants.displayName')}</th>
-				<th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{$t('common.email')}</th>
-				<th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{$t('common.phone')}</th>
-				<th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">{$t('common.name')}</th>
-			</tr>
-		</svelte:fragment>
-		{#each tenants as tn}
-			<tr class="cursor-pointer hover:bg-gray-50" on:click={() => openDrawer(tn)}>
-				<td class="px-4 py-3 font-medium text-gray-900">{tn.display_name}</td>
-				<td class="px-4 py-3 text-gray-600">{tn.email}</td>
-				<td class="px-4 py-3 text-gray-600">{tn.phone || '–'}</td>
-				<td class="px-4 py-3 text-gray-600">{tn.is_company ? $t('common.company') : $t('common.individual')}</td>
-			</tr>
-		{/each}
-	</DataTable>
-
-	<Pagination {count} {page} on:change={(e) => { page = e.detail; load(); }} />
-</div>
-
-<!-- Create modal -->
-<Modal bind:open={showModal} title={$t('tenants.newTenant')} on:close={() => (showModal = false)}>
-	<form on:submit|preventDefault={save} class="space-y-4">
-		<div class="flex items-center gap-2">
-			<input id="is-company" type="checkbox" bind:checked={form.is_company} class="h-4 w-4 border-gray-300 text-primary-600" />
-			<label for="is-company" class="text-sm text-gray-700">{$t('tenants.isCompany')}</label>
-		</div>
-		{#if form.is_company}
-			<div>
-				<label class="label" for="company-name">{$t('tenants.companyName')}</label>
-				<input id="company-name" class="input" bind:value={form.company_name} required />
-			</div>
-		{:else}
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label class="label" for="t-fn">{$t('tenants.firstName')}</label>
-					<input id="t-fn" class="input" bind:value={form.first_name} />
-				</div>
-				<div>
-					<label class="label" for="t-ln">{$t('tenants.lastName')}</label>
-					<input id="t-ln" class="input" bind:value={form.last_name} />
-				</div>
-			</div>
-		{/if}
-		<div>
-			<label class="label" for="t-email">{$t('common.email')}</label>
-			<input id="t-email" class="input" type="email" bind:value={form.email} required />
-		</div>
-		<div>
-			<label class="label" for="t-phone">{$t('common.phone')}</label>
-			<input id="t-phone" class="input" bind:value={form.phone} />
-		</div>
-	</form>
-	<svelte:fragment slot="footer">
-		<div class="flex justify-end gap-3">
-			<button class="btn-secondary" on:click={() => (showModal = false)}>{$t('common.cancel')}</button>
-			<button class="btn-primary" on:click={save} disabled={saving}>{saving ? $t('common.saving') : $t('common.save')}</button>
-		</div>
-	</svelte:fragment>
-</Modal>
-
-<!-- Edit / View drawer -->
-<Drawer
-	bind:open={showDrawer}
-	{error}
-	title={$t('tenants.editTenant')}
-	subtitle={editTenant?.display_name ?? ''}
-	on:close={() => (showDrawer = false)}
->
-	
-	<div class="space-y-4">
-		<div class="flex items-center gap-2">
-			<input id="et-is-company" type="checkbox" bind:checked={editForm.is_company} class="h-4 w-4 border-gray-300 text-primary-600" />
-			<label for="et-is-company" class="text-sm text-gray-700">{$t('tenants.isCompany')}</label>
-		</div>
-		{#if editForm.is_company}
-			<div>
-				<label class="label" for="et-company">{$t('tenants.companyName')}</label>
-				<input id="et-company" class="input" bind:value={editForm.company_name} />
-			</div>
-		{:else}
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label class="label" for="et-fn">{$t('tenants.firstName')}</label>
-					<input id="et-fn" class="input" bind:value={editForm.first_name} />
-				</div>
-				<div>
-					<label class="label" for="et-ln">{$t('tenants.lastName')}</label>
-					<input id="et-ln" class="input" bind:value={editForm.last_name} />
-				</div>
-			</div>
-		{/if}
-		<div>
-			<label class="label" for="et-email">{$t('common.email')}</label>
-			<input id="et-email" class="input" type="email" bind:value={editForm.email} />
-		</div>
-		<div>
-			<label class="label" for="et-phone">{$t('common.phone')}</label>
-			<input id="et-phone" class="input" bind:value={editForm.phone} />
-		</div>
-		<div>
-			<label class="label" for="et-id">{$t('tenants.idNumber')}</label>
-			<input id="et-id" class="input" bind:value={editForm.id_number} placeholder={$t('common.optional')} />
-		</div>
-		<div>
-			<label class="label" for="et-address">{$t('common.address')}</label>
-			<textarea id="et-address" class="input" rows="2" bind:value={editForm.address} placeholder={$t('common.optional')}></textarea>
-		</div>
-		{#if $currentUser?.role === 'admin'}
-		<div>
-			<label class="label" for="et-notes">{$t('common.notes')}</label>
-			<textarea id="et-notes" class="input" rows="2" bind:value={editForm.notes} placeholder={$t('common.optional')}></textarea>
-		</div>
-		{/if}
-	</div>
-	<!-- Record actions live in the body, so the footer can never overflow -->
-	{#if editTenant}
-		<div class="danger-zone">
-			<p class="danger-zone__title">{$t('common.dangerZone')}</p>
-			<p class="text-xs text-gray-600">{$t('common.deleteWarning')}</p>
-			<div class="danger-zone__actions">
-				{#if showDeleteConfirm}
-					<span class="self-center text-xs font-medium text-red-800">
-						{$t('common.confirmDelete')}
-					</span>
-					<button class="btn-secondary btn-sm" on:click={() => (showDeleteConfirm = false)}>
-						{$t('common.cancel')}
-					</button>
-					<button class="btn-danger btn-sm" on:click={confirmDelete} disabled={deleting}>
-						{deleting ? $t('common.deleting') : $t('common.delete')}
-					</button>
-				{:else}
-					<button class="btn-danger-quiet btn-sm" on:click={() => (showDeleteConfirm = true)}>
-						{$t('common.delete')}
-					</button>
-				{/if}
-			</div>
-		</div>
-	{/if}
-
-	<svelte:fragment slot="footer">
-		<div class="action-bar">
-			<button class="btn-secondary" on:click={() => (showDrawer = false)}>{$t('common.close')}</button>
-							<button class="btn-primary" on:click={saveEdit} disabled={editSaving}>
-					{editSaving ? $t('common.saving') : $t('common.saveChanges')}
-				</button>
-		</div>
-	</svelte:fragment>
-</Drawer>
+<ResourcePage
+	title={$t('tenants.title')}
+	icon={Users}
+	emptyText={$t('tenants.noTenants')}
+	{columns}
+	{compact}
+	load={(params) => api.tenants.list(params.toString())}
+	createLabel={$t('tenants.addTenant')}
+	createFields={fields}
+	blank={() => ({ is_company: false, company_name: '', first_name: '', last_name: '', email: '', phone: '', id_number: '', address: '' })}
+	create={(v) => api.tenants.create(v)}
+	editTitle={(x) => x.display_name}
+	editFields={() => fields}
+	toForm={(x) => ({ ...x, id_number: x.id_number ?? '', address: x.address ?? '', notes: x.notes ?? '' })}
+	update={(x, v) => api.tenants.update(x.id, v)}
+	remove={(x) => api.tenants.delete(x.id)}
+/>

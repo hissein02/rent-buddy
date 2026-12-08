@@ -1,519 +1,180 @@
 <script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
-	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import {
+		Banknote, Building2, CalendarDays, ChartColumn, DoorOpen, Ellipsis, FileText,
+		ChevronsUpDown, LogOut, Settings, ShieldCheck, UserRound, Users
+	} from '@lucide/svelte';
+	import { DropdownMenu } from 'bits-ui';
 	import { locale, t } from 'svelte-i18n';
-	import { setLocale } from '$lib/i18n';
-	import { api, mediaUrl } from '$lib/api/client';
-	import { currentUser, setUser } from '$lib/stores/auth';
-	import ChangePasswordModal from '$lib/components/ChangePasswordModal.svelte';
+	import { Toaster } from 'svelte-sonner';
+	import { api } from '$lib/api/client';
+	import Logo from '$lib/components/Logo.svelte';
+	import { applyPreferences } from '$lib/preferences';
+	import { numberStyle } from '$lib/utils/format';
+	import { brand, currentUser, setUser } from '$lib/stores/auth';
+	import ConfirmDialog from '$lib/ui/ConfirmDialog.svelte';
+	import Sheet from '$lib/ui/Sheet.svelte';
 
-	let collapsed = false;
-	let passwordOpen = false;
-	let brand: { display_name: string; logo_url: string | null } | null = null;
+	let { children }: { children: Snippet } = $props();
+
+	let more = $state(false);
 
 	onMount(async () => {
-		const stored = localStorage.getItem('sidebar-collapsed');
-		if (stored !== null) collapsed = stored === 'true';
 		try {
 			const [user, company] = await Promise.all([api.me(), api.branding()]);
 			setUser(user);
-			brand = company;
+			applyPreferences(user);
+			brand.set(company);
 		} catch {
 			goto('/login');
 		}
 	});
 
-	function toggleSidebar() {
-		collapsed = !collapsed;
-		localStorage.setItem('sidebar-collapsed', String(collapsed));
-	}
-
 	async function logout() {
 		try {
 			await api.logout();
-		} catch {}
+		} catch {
+			// Signing out locally is what matters.
+		}
 		setUser(null);
 		goto('/login');
 	}
 
-	const navSections = [
-		{
-			labelKey: 'nav.overview',
-			items: [
-				{
-					href: '/dashboard',
-					labelKey: 'nav.dashboard',
-					icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6'
-				},
-				{
-					href: '/schedule',
-					labelKey: 'nav.schedule',
-					icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z'
-				}
-			]
-		},
-		{
-			labelKey: 'nav.portfolio',
-			items: [
-				{
-					href: '/owners',
-					labelKey: 'nav.owners',
-					icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'
-				},
-				{
-					href: '/properties',
-					labelKey: 'nav.properties',
-					icon: 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4'
-				},
-				{
-					href: '/units',
-					labelKey: 'nav.units',
-					icon: 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'
-				},
-				{
-					href: '/tenants',
-					labelKey: 'nav.tenants',
-					icon: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'
-				},
-				{
-					href: '/leases',
-					labelKey: 'nav.leases',
-					icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z'
-				}
-			]
-		}
+	const main = [
+		{ href: '/schedule', key: 'nav.schedule', icon: CalendarDays },
+		{ href: '/dashboard', key: 'nav.dashboard', icon: ChartColumn },
+		{ href: '/payments', key: 'nav.payments', icon: Banknote }
 	];
+	const records = [
+		{ href: '/properties', key: 'nav.properties', icon: Building2 },
+		{ href: '/units', key: 'nav.units', icon: DoorOpen },
+		{ href: '/tenants', key: 'nav.tenants', icon: Users },
+		{ href: '/leases', key: 'nav.leases', icon: FileText },
+		{ href: '/owners', key: 'nav.owners', icon: UserRound }
+	];
+	const admin = $derived(
+		$currentUser?.role === 'admin' ? [{ href: '/users', key: 'nav.users', icon: ShieldCheck }] : []
+	);
+	// The phone tab bar holds the daily screens; the records live behind "More".
+	const tabs = main;
+	const overflow = $derived([...records, ...admin]);
 
-	$: currentPath = $page.url.pathname;
+	const path = $derived(page.url.pathname);
+	const name = $derived(
+		[$currentUser?.first_name, $currentUser?.last_name].filter(Boolean).join(' ') ||
+			$currentUser?.username ||
+			''
+	);
 </script>
 
-<svelte:head>
-	<title>{brand?.display_name || $t('common.appName')}</title>
-</svelte:head>
-
-<ChangePasswordModal bind:open={passwordOpen} />
-
-<div class="app-shell">
-	<!-- Sidebar -->
-	<aside class="sidebar" class:sidebar--collapsed={collapsed}>
-
-		<!-- Brand -->
-		<div class="brand">
-			{#if !collapsed}
-				<div class="brand-logo">
-					{#if brand?.logo_url}
-						<img src={mediaUrl(brand.logo_url)} alt="logo" class="logo-img" />
-					{:else}
-						<div class="logo-icon">
-							<svg class="icon-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-									d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-							</svg>
-						</div>
-					{/if}
-				</div>
-				<span class="brand-name">{brand?.display_name || 'RealEstate'}</span>
-				<button class="collapse-btn" on:click={toggleSidebar} title={$t('common.close')}>
-					<svg class="icon-xs" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-					</svg>
-				</button>
-			{:else}
-				<button class="expand-btn" on:click={toggleSidebar} title={$t('nav.overview')}>
-					{#if brand?.logo_url}
-						<img src={mediaUrl(brand.logo_url)} alt="logo" class="logo-img-sm" />
-					{:else}
-						<div class="logo-icon-sm">
-							<svg class="icon-xs" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-									d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-							</svg>
-						</div>
-					{/if}
-				</button>
-			{/if}
-		</div>
-
-		<!-- Navigation -->
-		<nav class="nav">
-			{#each navSections as section}
-				<div class="nav-section">
-					{#if !collapsed}
-						<p class="section-label">{$t(section.labelKey)}</p>
-					{/if}
-					{#each section.items as item}
-						{@const active = currentPath.startsWith(item.href)}
-						<a href={item.href} class="nav-link" class:active title={collapsed ? $t(item.labelKey) : ''}>
-							<svg class="nav-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d={item.icon} />
-							</svg>
-							{#if !collapsed}<span>{$t(item.labelKey)}</span>{/if}
-						</a>
+<aside class="fixed inset-y-0 left-0 hidden w-56 flex-col border-r border-line bg-surface px-3 py-4 lg:flex">
+	<a href="/schedule" class="flex min-w-0 items-center px-2 pb-5">
+		<Logo brand={$brand} size="h-11" />
+	</a>
+	<nav class="space-y-4 overflow-y-auto">
+		{#each [main, records, admin] as group}
+			{#if group.length}
+				<ul class="space-y-0.5">
+					{#each group as item}
+						{@const active = path.startsWith(item.href)}
+						<li>
+							<a
+								href={item.href}
+								aria-current={active ? 'page' : undefined}
+								class="flex items-center gap-2.5 rounded-control px-2 py-1.5 font-medium transition-colors
+									{active ? 'bg-fill text-accent' : 'text-muted hover:bg-fill/60 hover:text-ink'}"
+							>
+								<item.icon size={16} />
+								{$t(item.key)}
+							</a>
+						</li>
 					{/each}
-				</div>
-			{/each}
-
-
-		</nav>
-
-		{#if $currentUser?.role === 'admin'}
-			<a
-				href="/users"
-				class="nav-link"
-				class:active={currentPath.startsWith('/users')}
-				title={collapsed ? $t('nav.users') : ''}
-			>
-				<svg class="icon-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-				</svg>
-				{#if !collapsed}<span>{$t('nav.users')}</span>{/if}
-			</a>
-		{/if}
-
-		<button
-			class="px-4 py-2 text-left text-xs opacity-60 hover:opacity-100"
-			style="color: inherit"
-			on:click={() => (passwordOpen = true)}
-		>{collapsed ? '***' : $t('password.title')}</button>
-
-		<button
-			class="px-4 py-2 text-left text-xs uppercase opacity-60 hover:opacity-100"
-			style="color: inherit"
-			on:click={() => setLocale($locale === 'fr' ? 'en' : 'fr')}
-		>{$locale === 'fr' ? 'EN' : 'FR'}</button>
-
-		<!-- User -->
-		<div class="user-area">
-			{#if $currentUser}
-				<div class="avatar">
-					{$currentUser.first_name?.[0] ?? $currentUser.username[0].toUpperCase()}
-				</div>
-				{#if !collapsed}
-					<div class="user-info">
-						<span class="user-name">{$currentUser.first_name} {$currentUser.last_name}</span>
-						<span class="user-role">{$currentUser.role.replace('_', ' ')}</span>
-					</div>
-					<button class="logout-btn" on:click={logout} title={$t('common.signOut')}>
-						<svg class="icon-xs" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-								d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-						</svg>
-					</button>
-				{:else}
-					<button class="logout-btn logout-btn--stacked" on:click={logout} title={$t('common.signOut')}>
-						<svg class="icon-xs" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-								d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-						</svg>
-					</button>
-				{/if}
+				</ul>
 			{/if}
-		</div>
-	</aside>
+		{/each}
+	</nav>
+	<div class="mt-auto border-t border-line pt-2">
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger class="flex w-full items-center gap-2 rounded-control px-2 py-1.5 text-left hover:bg-fill/60 data-[state=open]:bg-fill">
+				<span class="min-w-0 flex-1">
+					<span class="block truncate font-medium">{name}</span>
+					{#if $currentUser}<span class="block text-[13px] text-muted">{$t(`status.role.${$currentUser.role}`)}</span>{/if}
+				</span>
+				<ChevronsUpDown size={14} class="shrink-0 text-muted" />
+			</DropdownMenu.Trigger>
+			<DropdownMenu.Portal>
+				<DropdownMenu.Content side="top" align="start" sideOffset={6} class="z-50 w-[13rem] rounded-card border border-line bg-raised p-1 shadow-overlay">
+					<DropdownMenu.Item class="menu-item" onSelect={() => goto('/settings')}>
+						<Settings size={15} class="text-muted" />{$t('nav.settings')}
+					</DropdownMenu.Item>
+					<DropdownMenu.Item class="menu-item" onSelect={logout}>
+						<LogOut size={15} class="text-muted" />{$t('common.signOut')}
+					</DropdownMenu.Item>
+				</DropdownMenu.Content>
+			</DropdownMenu.Portal>
+		</DropdownMenu.Root>
+	</div>
+</aside>
 
-	<!-- Content -->
-	<main class="main">
-		<slot />
-	</main>
-</div>
+<main class="px-4 pb-28 pt-[max(1.25rem,env(safe-area-inset-top))] sm:px-6 lg:ml-56 lg:px-8 lg:pb-12 lg:pt-7">
+	<div class="mx-auto max-w-6xl">
+		{#if $currentUser}
+			<!-- Dates and amounts are formatted imperatively, so re-create when the style changes. -->
+			{#key `${$locale} ${$numberStyle}`}{@render children()}{/key}
+		{/if}
+	</div>
+</main>
 
-<style>
-	.app-shell {
-		display: flex;
-		height: 100vh;
-		background: #f8fafc;
-	}
+<nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+	<ul class="mx-auto flex max-w-lg">
+		{#each tabs as item}
+			{@const active = path.startsWith(item.href)}
+			<li class="flex-1">
+				<a href={item.href} aria-current={active ? 'page' : undefined}
+					class="flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium {active ? 'text-accent' : 'text-muted'}">
+					<item.icon size={20} />{$t(item.key)}
+				</a>
+			</li>
+		{/each}
+		<li class="flex-1">
+			<button class="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-medium
+				{[...overflow, { href: '/settings' }].some((i) => path.startsWith(i.href)) ? 'text-accent' : 'text-muted'}" onclick={() => (more = true)}>
+				<Ellipsis size={20} />{$t('ui.more')}
+			</button>
+		</li>
+	</ul>
+</nav>
 
-	/* ── Sidebar ── */
-	.sidebar {
-		display: flex;
-		flex-direction: column;
-		width: 220px;
-		flex-shrink: 0;
-		background: #ffffff;
-		border-right: 1px solid #e2e8f0;
-		transition: width 0.2s ease;
-		overflow: hidden;
-	}
+<Sheet bind:open={more} title={$t('ui.more')}>
+	<ul class="card rows mb-5 overflow-hidden">
+		{#each overflow as item}
+			<li>
+				<a class="row" href={item.href} onclick={() => (more = false)}>
+					<item.icon size={18} class="text-muted" />{$t(item.key)}
+				</a>
+			</li>
+		{/each}
+	</ul>
 
-	.sidebar--collapsed {
-		width: 56px;
-	}
+	<p class="mb-2 px-1">
+		<span class="block font-semibold">{name}</span>
+		{#if $currentUser}<span class="text-[13px] text-muted">{$t(`status.role.${$currentUser.role}`)}</span>{/if}
+	</p>
+	<ul class="card rows overflow-hidden">
+		<li>
+			<a class="row" href="/settings" onclick={() => (more = false)}>
+				<Settings size={18} class="text-muted" />{$t('nav.settings')}
+			</a>
+		</li>
+		<li>
+			<button class="row" onclick={logout}>
+				<LogOut size={18} class="text-muted" />{$t('common.signOut')}
+			</button>
+		</li>
+	</ul>
+</Sheet>
 
-	/* ── Brand ── */
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		height: 56px;
-		padding: 0 12px;
-		border-bottom: 1px solid #f1f5f9;
-		flex-shrink: 0;
-	}
-
-	.brand-logo { flex-shrink: 0; }
-
-	.logo-icon {
-		width: 30px;
-		height: 30px;
-		border-radius: 2px;
-		background: #ba1200;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: white;
-		flex-shrink: 0;
-	}
-
-	.logo-img {
-		width: 30px;
-		height: 30px;
-		border-radius: 2px;
-		object-fit: contain;
-	}
-
-	.brand-name {
-		flex: 1;
-		font-size: 0.8125rem;
-		font-weight: 700;
-		color: #0f172a;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		letter-spacing: -0.01em;
-	}
-
-	.collapse-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		border-radius: 2px;
-		border: none;
-		background: transparent;
-		color: #94a3b8;
-		cursor: pointer;
-		flex-shrink: 0;
-		transition: background 0.12s, color 0.12s;
-	}
-
-	.collapse-btn:hover {
-		background: #f1f5f9;
-		color: #475569;
-	}
-
-	/* Collapsed: clicking logo expands */
-	.expand-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 100%;
-		height: 100%;
-		border: none;
-		background: transparent;
-		cursor: pointer;
-		padding: 0;
-	}
-
-	.logo-icon-sm {
-		width: 30px;
-		height: 30px;
-		border-radius: 2px;
-		background: #ba1200;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: white;
-	}
-
-	.logo-img-sm {
-		width: 30px;
-		height: 30px;
-		border-radius: 2px;
-		object-fit: contain;
-	}
-
-	/* ── Navigation ── */
-	.nav {
-		flex: 1;
-		overflow-y: auto;
-		overflow-x: hidden;
-		padding: 8px 0;
-	}
-
-	.nav::-webkit-scrollbar { width: 0; }
-
-	.nav-section {
-		padding: 0 8px;
-		margin-bottom: 2px;
-	}
-
-	.section-label {
-		font-size: 0.625rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: #94a3b8;
-		padding: 10px 8px 4px;
-		margin: 0;
-	}
-
-	.nav-link {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		padding: 7px 8px;
-		border-radius: 2px;
-		text-decoration: none;
-		font-size: 0.8125rem;
-		font-weight: 500;
-		color: #64748b;
-		white-space: nowrap;
-		overflow: hidden;
-		transition: background 0.1s, color 0.1s;
-		position: relative;
-	}
-
-	.nav-link:hover {
-		background: #f8fafc;
-		color: #1e293b;
-	}
-
-	.nav-link.active {
-		background: #f0f7fb;
-		color: #031927;
-		font-weight: 600;
-	}
-
-	/* Active left accent — doesn't shift content */
-	.nav-link.active::before {
-		content: '';
-		position: absolute;
-		left: 0;
-		top: 50%;
-		transform: translateY(-50%);
-		width: 3px;
-		height: 16px;
-		background: #508aa8;
-	}
-
-	/* Collapsed nav */
-	.sidebar--collapsed .nav-section {
-		padding: 0 4px;
-	}
-
-	.sidebar--collapsed .nav-link {
-		justify-content: center;
-		padding: 9px 0;
-	}
-
-	.sidebar--collapsed .nav-link.active::before {
-		height: 20px;
-	}
-
-	.nav-icon {
-		width: 16px;
-		height: 16px;
-		flex-shrink: 0;
-	}
-
-	/* ── User area ── */
-	.user-area {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 10px 12px;
-		border-top: 1px solid #f1f5f9;
-		flex-shrink: 0;
-	}
-
-	.sidebar--collapsed .user-area {
-		flex-direction: column;
-		padding: 8px 4px;
-		gap: 6px;
-	}
-
-	.avatar {
-		width: 28px;
-		height: 28px;
-		border-radius: 50%;
-		background: #508aa8;
-		color: #fff;
-		font-size: 0.6875rem;
-		font-weight: 700;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		flex-shrink: 0;
-	}
-
-	.user-info {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		overflow: hidden;
-	}
-
-	.user-name {
-		font-size: 0.75rem;
-		font-weight: 600;
-		color: #1e293b;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.user-role {
-		font-size: 0.625rem;
-		color: #94a3b8;
-		text-transform: capitalize;
-		white-space: nowrap;
-	}
-
-	.logout-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 26px;
-		height: 26px;
-		border-radius: 2px;
-		border: none;
-		background: transparent;
-		color: #94a3b8;
-		cursor: pointer;
-		flex-shrink: 0;
-		transition: background 0.12s, color 0.12s;
-	}
-
-	.logout-btn:hover {
-		background: #fee2e2;
-		color: #dc2626;
-	}
-
-	.logout-btn--stacked {
-		width: 32px;
-		height: 28px;
-	}
-
-	/* ── Icons ── */
-	.icon-xs {
-		width: 14px;
-		height: 14px;
-	}
-
-	.icon-sm {
-		width: 16px;
-		height: 16px;
-	}
-
-	/* ── Main ── */
-	.main {
-		flex: 1;
-		overflow-y: auto;
-		padding: 1.5rem;
-		min-width: 0;
-	}
-</style>
+<ConfirmDialog />
+<Toaster position="bottom-right" mobileOffset={{ bottom: 72 }} theme="light" />

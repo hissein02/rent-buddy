@@ -5,7 +5,7 @@
     "portfolio": "Portfolio",
     "analytics": "Analytics",
     "settings": "Settings",
-    "dashboard": "Dashboard",
+    "dashboard": "Overview",
     "schedule": "Schedule",
     "invoices": "Invoices",
     "payments": "Payments",
@@ -166,7 +166,7 @@
     "password": "Password",
     "signIn": "Sign In",
     "signingIn": "Signing in…",
-    "rememberMe": "Remember me (12 hours)",
+    "rememberMe": "Remember me for 30 days",
     "error": "Login failed. Check your credentials.",
     "tagline": "Manage your properties",
     "taglineSubtitle": "Secure access to your real estate portfolio",
@@ -175,7 +175,8 @@
     "hidePassword": "Hide password",
     "show": "Show",
     "hide": "Hide",
-    "wrongCredentials": "Incorrect username or password."
+    "wrongCredentials": "Incorrect username or password.",
+    "signInTitle": "Sign in to your account"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -236,7 +237,9 @@
     "searchPlaceholder": "Search properties…",
     "created": "Property created",
     "updated": "Property updated",
-    "deleted": "Property deleted"
+    "deleted": "Property deleted",
+    "industrial": "Industrial",
+    "land": "Land"
   },
   "units": {
     "title": "Units",
@@ -271,7 +274,9 @@
     "office": "Office",
     "shop": "Shop",
     "warehouse": "Warehouse",
-    "other": "Other"
+    "other": "Other",
+    "villa": "Villa",
+    "parking": "Parking"
   },
   "owners": {
     "title": "Owners",
@@ -387,30 +392,11 @@
     "exportXlsx": "Invoices (Excel)"
   },
   "payments": {
-    "title": "Payments",
-    "subtitle": "Track rent payments",
-    "addPayment": "Add Payment",
-    "newPayment": "New Payment",
-    "paymentDate": "Payment Date",
-    "amount": "Amount",
-    "method": "Payment Method",
-    "reference": "Reference",
-    "tenant": "Tenant",
-    "invoice": "Invoice",
-    "selectInvoice": "Select invoice…",
-    "noPayments": "No payments found",
-    "searchPlaceholder": "Search payments…",
-    "exportCsv": "Export CSV",
-    "cash": "Cash",
-    "bank_transfer": "Bank Transfer",
-    "mobile_money": "Mobile Money",
-    "cheque": "Cheque",
-    "other": "Other",
-    "status": "Status",
-    "voidPayment": "Void Payment",
-    "voidConfirm": "Are you sure you want to void this payment?",
-    "voided": "Payment voided",
-    "created": "Payment recorded"
+    "rentFor": "Rent for",
+    "recordedBy": "Recorded by",
+    "none": "No payments recorded yet.",
+    "upTo": "Up to {amount} for this period.",
+    "deleteMessage": "The payment is removed and the rent for {month} is owed again."
   },
   "deposits": {
     "title": "Security Deposits",
@@ -461,7 +447,7 @@
     "exportPaymentsXlsx": "Payments (Excel)"
   },
   "schedule": {
-    "title": "Payment Schedule",
+    "title": "Schedule",
     "subtitle": "Rent roll view of all units",
     "view6m": "6 months",
     "view12m": "12 months",
@@ -920,5 +906,68 @@
     "new": "New password",
     "repeat": "Repeat new password",
     "done": "Password changed. Other devices have been signed out."
+  },
+  "ui": {
+    "saved": "Saved",
+    "deleted": "Deleted",
+    "cannotBeUndone": "This cannot be undone.",
+    "more": "More",
+    "today": "Today",
+    "leftToPay": "Left to pay",
+    "paymentRecorded": "Payment recorded",
+    "paymentUndone": "Payment undone",
+    "paidEvery": "Paid",
+    "endLease": "End lease"
+  },
+  "overview": {
+    "collected": "Collected",
+    "outstanding": "Remaining",
+    "due": "Due",
+    "rentByMonth": "Rent by month",
+    "payments": "{count, plural, =0 {No late payments} one {# late payment} other {# late payments}}",
+    "vacant": "{count, plural, =0 {Fully let} one {# unit vacant} other {# units vacant}}",
+    "noneEnding": "No leases end in the next 60 days.",
+    "noSchedule": "Add a lease to start tracking rent.",
+    "nothingThisMonth": "No rent due this month.",
+    "collectedThisYear": "Collected this year",
+    "collectedIn": "Collected in {year}",
+    "year": "Year",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "noRentThatYear": "No rent is scheduled that year.",
+    "ofDue": "{share}% of {amount} scheduled",
+    "late": {
+      "month": "{count, plural, one {# month} other {# months}} late · since {date}",
+      "day": "{count, plural, one {# day} other {# days}} late · since {date}"
+    }
+  },
+  "settings": {
+    "profile": "Profile",
+    "display": "Display",
+    "displayHint": "Saved to your account, so it follows you to any device.",
+    "theme": "Appearance",
+    "themes": {
+      "light": "Light",
+      "dark": "Dark",
+      "system": "Same as device"
+    },
+    "language": "Language",
+    "startPage": "Open the app on",
+    "security": "Security",
+    "securityHint": "Changing your password signs out your other devices.",
+    "organisation": "Organisation",
+    "organisationHint": "The name and logo everyone sees, including on the sign-in page.",
+    "appName": "App name",
+    "logo": "Logo",
+    "numbers": "Number format",
+    "numberStyles": {
+      "us": "United States",
+      "fr": "French"
+    }
+  },
+  "date": {
+    "openCalendar": "Open calendar",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month"
   }
 }

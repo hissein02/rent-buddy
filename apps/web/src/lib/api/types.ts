@@ -1,4 +1,34 @@
-export interface User {
+export interface RecordedPayment {
+	id: number;
+	amount: string;
+	currency: string;
+	payment_date: string;
+	payment_method: string;
+	notes: string;
+	tenant: string;
+	unit: string;
+	property: string;
+	/** First day of each rent period the money was applied to. */
+	periods: string[];
+	/** Null when the amount cannot be edited. */
+	max_amount: string | null;
+	recorded_by: string;
+	created_at: string;
+}
+
+export interface Preferences {
+	language: '' | 'en' | 'fr';
+	theme: 'light' | 'dark' | 'system';
+	start_page: 'schedule' | 'dashboard';
+	number_format: 'us' | 'fr';
+}
+
+export interface Branding {
+	display_name: string;
+	logo_url: string | null;
+}
+
+export interface User extends Preferences {
 	owner_ids?: number[];
 	id: number;
 	username: string;
@@ -181,6 +211,18 @@ export interface CurrencyAmount {
 	amount: string;
 }
 
+export interface YearlyRent {
+	year: number;
+	first_year: number;
+	last_year: number;
+	series: {
+		currency: string;
+		expected: string;
+		collected: string;
+		months: { month: string; expected: string; collected: string }[];
+	}[];
+}
+
 export interface DashboardKPI {
 	collected_this_month: CurrencyAmount[];
 	expected_this_month: CurrencyAmount[];
@@ -189,6 +231,7 @@ export interface DashboardKPI {
 	occupied_units: number;
 	overdue: {
 		invoice_id: number;
+		lease_id: number;
 		tenant: string;
 		unit: string;
 		property: string;

@@ -14,6 +14,7 @@ from .sessions import end_sessions
 from .serializers import (
     AdminSetPasswordSerializer,
     ChangePasswordSerializer,
+    MeSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
@@ -57,16 +58,11 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(UserSerializer(request.user).data)
+        return Response(MeSerializer(request.user).data)
 
     def patch(self, request):
-        serializer = UserSerializer(request.user, data=request.data, partial=True)
+        serializer = MeSerializer(request.user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
-        # Only allow updating safe fields for self
-        allowed = {"first_name", "last_name", "email"}
-        for field in list(serializer.validated_data.keys()):
-            if field not in allowed:
-                serializer.validated_data.pop(field)
         serializer.save()
         return Response(serializer.data)
 

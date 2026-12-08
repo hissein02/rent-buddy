@@ -1,12 +1,12 @@
-import calendar
 import csv
 import io
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import F
+from django.db.models import F, Max, Min
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,13 +21,20 @@ from billing.models import (
 )
 from billing.services.arrears_service import get_portfolio_arrears_summary
 from billing.services.invoice_service import generate_due_invoices_for_all_active_leases
-from billing.services.rent_service import get_or_create_rent_due, mark_paid, undo_payments
+from billing.services.rent_service import (
+    delete_payment,
+    get_or_create_rent_due,
+    mark_paid,
+    undo_payments,
+    update_payment,
+)
 from tenants.models import Lease, LeaseStatus
 from tenants.services import close_ended_leases
 from core.permissions import IsAdminRole
 from core.scoping import scope_invoices, scope_leases, scope_units
 from portfolio.models import Unit
-from .serializers import MarkPaidSerializer
+from .services import compute_payment_schedule
+from .serializers import MarkPaidSerializer, RecordedPaymentSerializer
 
 
 def _sync_rent_due(user):
@@ -45,6 +52,83 @@ def _by_currency(rows):
     return [{"currency": c, "amount": str(a)} for c, a in sorted(totals.items())]
 
 
+def _scheduled_rent(user, year: int) -> dict:
+    """{(currency, month): (due, received)} for a year, exactly as the schedule
+    shows it: recorded periods plus the ones still to come."""
+    today = date.today()
+    totals = {}
+    schedule = compute_payment_schedule(
+        months_back=(today.year - year) * 12 + today.month - 1,
+        months_ahead=(year + 1 - today.year) * 12 - (today.month - 1),
+        user=user,
+    )
+    for prop in schedule["properties"]:
+        for unit in prop["units"]:
+            for period in unit["periods"]:
+                # A period that began last year can overlap January; it belongs there.
+                if period["amount"] is None or not period["month"].startswith(f"{year}-"):
+                    continue
+                key = (unit["currency"], int(period["month"][5:]))
+                due, received = totals.get(key, (Decimal("0"), Decimal("0")))
+                totals[key] = (
+                    due + Decimal(period["amount"]),
+                    received + Decimal(period["paid"] or "0"),
+                )
+    return totals
+
+
+def _scheduled_years(rent, user, current: int) -> tuple[int, int]:
+    """First and last year that have anything to show."""
+    span = rent.aggregate(first=Min("due_date"), last=Max("due_date"))
+    first = min(span["first"].year, current) if span["first"] else current
+    last = max(span["last"].year, current) if span["last"] else current
+    for lease in scope_leases(Lease.objects.filter(status=LeaseStatus.ACTIVE), user):
+        ahead = lease.end_date.year if lease.end_date else current + 1
+        last = max(last, min(ahead, current + 1), lease.start_date.year)
+    return first, last
+
+
+def _rent_records(user):
+    return scope_invoices(
+        Invoice.objects.exclude(status=InvoiceStatus.VOID)
+        .filter(pk__in=InvoiceLine.objects.filter(
+            line_type=InvoiceLineType.RENT).values("invoice_id")),
+        user,
+    ).select_related("lease__tenant", "lease__unit__building")
+
+
+class YearlyRentView(APIView):
+    """Rent due in one calendar year, month by month, and how much of it came in."""
+    permission_classes = [IsAuthenticated]
+    owner_access = True
+
+    def get(self, request):
+        current = date.today().year
+        _sync_rent_due(request.user)
+        first, last = _scheduled_years(_rent_records(request.user), request.user, current)
+        try:
+            year = int(request.query_params.get("year") or current)
+        except ValueError:
+            raise ValueError("The year must be a number.") from None
+        year = min(max(year, first), last)
+
+        totals = _scheduled_rent(request.user, year)
+
+        series = []
+        for currency in sorted({currency for currency, _month in totals}) or ["XAF"]:
+            months = [totals.get((currency, m), (Decimal("0"), Decimal("0"))) for m in range(1, 13)]
+            series.append({
+                "currency": currency,
+                "expected": str(sum(e for e, _c in months)),
+                "collected": str(sum(c for _e, c in months)),
+                "months": [
+                    {"month": f"{year}-{n:02d}", "expected": str(e), "collected": str(c)}
+                    for n, (e, c) in enumerate(months, start=1)
+                ],
+            })
+        return Response({"year": year, "first_year": first, "last_year": last, "series": series})
+
+
 class DashboardKPIView(APIView):
     """Collected this month, what is overdue, and occupancy."""
     permission_classes = [IsAuthenticated]
@@ -54,17 +138,14 @@ class DashboardKPIView(APIView):
         user = request.user
         _sync_rent_due(user)
         today = date.today()
-        month_start = today.replace(day=1)
-        month_end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
 
-        rent = scope_invoices(
-            Invoice.objects.exclude(status=InvoiceStatus.VOID)
-            .filter(pk__in=InvoiceLine.objects.filter(
-                line_type=InvoiceLineType.RENT).values("invoice_id")),
-            user,
-        ).select_related("lease__tenant", "lease__unit__building")
+        rent = _rent_records(user)
 
-        this_month = list(rent.filter(due_date__range=(month_start, month_end)))
+        this_month = [
+            (currency, due, received)
+            for (currency, month), (due, received) in _scheduled_rent(user, today.year).items()
+            if month == today.month
+        ]
         overdue = list(
             rent.filter(due_date__lt=today, paid_amount__lt=F("total_amount"))
             .order_by("due_date")
@@ -83,14 +164,15 @@ class DashboardKPIView(APIView):
         ).select_related("tenant", "unit__building").order_by("end_date")
 
         return Response({
-            "collected_this_month": _by_currency((i.currency, i.paid_amount) for i in this_month),
-            "expected_this_month": _by_currency((i.currency, i.total_amount) for i in this_month),
+            "collected_this_month": _by_currency((c, received) for c, _due, received in this_month),
+            "expected_this_month": _by_currency((c, due) for c, due, _received in this_month),
             "overdue_total": _by_currency((i.currency, i.balance) for i in overdue),
             "total_units": total_units,
             "occupied_units": occupied,
             "overdue": [
                 {
                     "invoice_id": i.pk,
+                    "lease_id": i.lease_id,
                     "tenant": i.lease.tenant.display_name,
                     "unit": i.lease.unit.name,
                     "property": i.lease.unit.building.name,
@@ -290,8 +372,6 @@ class PaymentScheduleView(APIView):
     owner_access = True
 
     def get(self, request):
-        from .services import compute_payment_schedule
-
         months_ahead = int(request.query_params.get("months", 6))
         months_back = int(request.query_params.get("months_back", 3))
         property_id = request.query_params.get("property")
@@ -336,3 +416,40 @@ class PaymentsCsvExportView(APIView):
             for p in payments
         ]
         return _export(request, headers, rows, "payments", "Paiements")
+
+
+class RecordedPaymentViewSet(
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.UpdateModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Look through, correct and remove recorded payments.
+
+    Payments are only ever created from the schedule (MarkPaidView).
+    """
+    serializer_class = RecordedPaymentSerializer
+    permission_classes = [IsAuthenticated]
+    owner_access = True
+    search_fields = [
+        "lease__tenant__first_name", "lease__tenant__last_name", "lease__tenant__company_name",
+        "lease__unit__name", "lease__unit__building__name",
+    ]
+    ordering_fields = ["payment_date", "amount", "created_at"]
+    ordering = ["-payment_date", "-created_at"]
+
+    def get_queryset(self):
+        payments = (
+            Payment.objects.filter(status=PaymentStatus.POSTED)
+            .select_related("lease__tenant", "lease__unit__building", "created_by")
+            .prefetch_related("allocations__invoice")
+        )
+        return scope_invoices(payments, self.request.user)
+
+    def perform_update(self, serializer):
+        update_payment(serializer.instance, serializer.validated_data, self.request.user)
+        serializer.instance = self.get_queryset().get(pk=serializer.instance.pk)
+
+    def perform_destroy(self, instance):
+        delete_payment(instance, self.request.user)

@@ -1,62 +1,83 @@
-import { get } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { locale } from 'svelte-i18n';
 
-/** Derive the Intl locale string from the svelte-i18n locale store. */
-function getIntlLocale(): string {
-	const lang = get(locale) ?? 'en';
-	return lang === 'fr' ? 'fr-FR' : 'en-US';
+const intlLocale = () => ((get(locale) ?? 'en') === 'fr' ? 'fr-FR' : 'en-GB');
+
+export type NumberStyle = 'us' | 'fr';
+
+/** The viewer's choice of separators, independent of the language. */
+export const numberStyle = writable<NumberStyle>('us');
+
+export const SEPARATORS: Record<NumberStyle, { group: string; decimal: string }> = {
+	us: { group: ',', decimal: '.' },
+	// A narrow space that never breaks a number across lines.
+	fr: { group: '\u202f', decimal: ',' }
+};
+
+// The language decides where the currency goes; the style decides the separators.
+function localised(formatter: Intl.NumberFormat, value: number): string {
+	const { group, decimal } = SEPARATORS[get(numberStyle)];
+	return formatter
+		.formatToParts(value)
+		.map((part) => (part.type === 'group' ? group : part.type === 'decimal' ? decimal : part.value))
+		.join('');
 }
 
-/**
- * Format a monetary amount according to currency rules.
- * XAF has no decimals; EUR and USD have 2.
- * Automatically uses the current app locale for number formatting.
- */
+/** XAF has no decimals; EUR and USD have 2. */
 export function formatCurrency(amount: string | number, currency: string): string {
-	const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+	const num = Number(amount);
 	if (isNaN(num)) return '–';
-
 	const decimals = currency === 'XAF' ? 0 : 2;
-
-	return new Intl.NumberFormat(getIntlLocale(), {
+	const formatter = new Intl.NumberFormat(intlLocale(), {
 		style: 'currency',
 		currency,
 		minimumFractionDigits: decimals,
-		maximumFractionDigits: decimals
-	}).format(num);
+		maximumFractionDigits: decimals,
+		useGrouping: true
+	});
+	return localised(formatter, num);
 }
 
-export function formatDate(dateStr: string | null | undefined): string {
-	if (!dateStr) return '–';
-	try {
-		return new Intl.DateTimeFormat(getIntlLocale(), {
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric'
-			// A bare YYYY-MM-DD is read as UTC unless a time is given.
-		}).format(new Date(dateStr.length === 10 ? `${dateStr}T00:00:00` : dateStr));
-	} catch {
-		return dateStr;
-	}
+export function formatCompact(amount: string | number): string {
+	const formatter = new Intl.NumberFormat(intlLocale(), {
+		notation: 'compact',
+		maximumFractionDigits: 1
+	});
+	return localised(formatter, Number(amount));
 }
 
-export function formatDateTime(dateStr: string | null | undefined): string {
-	if (!dateStr) return '–';
-	try {
-		return new Intl.DateTimeFormat(getIntlLocale(), {
-			day: '2-digit',
-			month: '2-digit',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		}).format(new Date(dateStr));
-	} catch {
-		return dateStr;
-	}
+// A bare YYYY-MM-DD is read as UTC unless a time is given.
+const toDate = (value: string) => new Date(value.length === 10 ? `${value}T00:00:00` : value);
+
+export function formatDate(value: string | null | undefined): string {
+	if (!value) return '–';
+	return new Intl.DateTimeFormat(intlLocale(), {
+		day: 'numeric',
+		month: 'short',
+		year: 'numeric'
+	}).format(toDate(value));
 }
 
-export function daysFromNow(dateStr: string | null | undefined): number | null {
-	if (!dateStr) return null;
-	const diff = new Date(dateStr).getTime() - Date.now();
-	return Math.ceil(diff / (1000 * 60 * 60 * 24));
+/** `month` is YYYY-MM. */
+export function formatMonth(month: string, style: 'short' | 'long' = 'short'): string {
+	return new Intl.DateTimeFormat(intlLocale(), {
+		month: style,
+		year: style === 'long' ? 'numeric' : undefined
+	}).format(toDate(`${month}-01`));
+}
+
+/** Today as YYYY-MM-DD in local time. */
+export const today = () => new Date().toLocaleDateString('en-CA');
+
+/** Time elapsed since a due date: whole months, or days when under a month. */
+export function lateness(due: string, now = new Date()): { unit: 'month' | 'day'; count: number } {
+	const from = toDate(due);
+	const months =
+		(now.getFullYear() - from.getFullYear()) * 12 +
+		(now.getMonth() - from.getMonth()) -
+		(now.getDate() < from.getDate() ? 1 : 0);
+	if (months >= 1) return { unit: 'month', count: months };
+	// Rounded, so a clock change cannot cost a day.
+	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	return { unit: 'day', count: Math.round((today.getTime() - from.getTime()) / 86_400_000) };
 }

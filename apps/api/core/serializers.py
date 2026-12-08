@@ -41,6 +41,18 @@ class UserSerializer(OwnerLinksMixin, serializers.ModelSerializer):
         read_only_fields = ["id", "date_joined"]
 
 
+class MeSerializer(serializers.ModelSerializer):
+    """What people can read and change about themselves."""
+
+    class Meta:
+        model = User
+        fields = [
+            "id", "username", "role", "first_name", "last_name", "email",
+            "language", "theme", "start_page", "number_format",
+        ]
+        read_only_fields = ["id", "username", "role"]
+
+
 class UserCreateSerializer(OwnerLinksMixin, serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
 

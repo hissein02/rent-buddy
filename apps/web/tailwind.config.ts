@@ -1,23 +1,40 @@
 import type { Config } from 'tailwindcss';
 
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
 	content: ['./src/**/*.{html,js,svelte,ts}'],
 	theme: {
 		extend: {
 			colors: {
-				primary: {
-					50:  '#f0f7fb',
-					100: '#c8e0f4',  // Pale Sky
-					200: '#9dd1f1',  // Baby Blue
-					300: '#6bb4de',
-					400: '#508aa8',  // Air Force Blue
-					500: '#3d7290',
-					600: '#2d5a73',
-					700: '#1e4059',
-					800: '#122d41',
-					900: '#031927',  // Ink Black
-					950: '#02111c',
-				}
+				canvas: token('canvas'),
+				surface: token('surface'),
+				raised: token('raised'),
+				subtle: token('subtle'),
+				fill: token('fill'),
+				line: token('line'),
+				ink: token('ink'),
+				muted: token('muted'),
+				accent: token('accent'),
+				brand: token('brand'),
+				'on-brand': token('on-brand'),
+				sun: token('sun'),
+				coral: token('coral'),
+				'on-coral': token('on-coral'),
+				chart: token('chart'),
+				good: token('good'),
+				warn: token('warn'),
+				bad: token('bad')
+			},
+			fontFamily: {
+				sans: ['"Inter Variable"', 'system-ui', 'sans-serif']
+			},
+			borderRadius: { card: '8px', control: '6px' },
+			boxShadow: {
+				// A hairline of depth, then a soft wide one: lifted without floating.
+				card: '0 1px 1px rgb(0 0 0 / 0.03), 0 3px 6px rgb(18 42 66 / 0.04)',
+				button: '0 1px 1px rgb(18 42 66 / 0.08), 0 2px 5px rgb(18 42 66 / 0.06)',
+				overlay: '0 15px 35px rgb(48 49 61 / 0.18), 0 5px 15px rgb(0 0 0 / 0.1)'
 			}
 		}
 	},

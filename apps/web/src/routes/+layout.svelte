@@ -1,11 +1,11 @@
 <script lang="ts">
-	// Root layout – minimal, just apply global styles
+	import { onMount, type Snippet } from 'svelte';
+	import { watchTheme } from '$lib/preferences';
 	import '../app.css';
-	import { waitLocale } from '$lib/i18n';
+
+	let { children }: { children: Snippet } = $props();
+
+	onMount(watchTheme);
 </script>
 
-{#await waitLocale()}
-	<!-- locale loading – no flash, nearly instant -->
-{:then}
-	<slot />
-{/await}
+{@render children()}

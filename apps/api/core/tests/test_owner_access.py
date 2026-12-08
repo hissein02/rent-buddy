@@ -215,3 +215,74 @@ def test_cannot_act_on_someone_elses_lease(world, action):
         {"reason": "x", "termination_date": str(date.today())},
     )
     assert response.status_code == 404
+
+
+def test_yearly_rent_covers_january_to_december_of_own_rent(world):
+    lease = world["theirs"]["lease"]
+    Lease.objects.filter(pk=lease.pk).update(start_date=date(date.today().year - 1, 11, 1))
+    lease.refresh_from_db()
+    relative = world["relative"]
+    relative.get(f"{API}/reports/dashboard/")  # records what has fallen due
+    world["admin"].post(
+        f"{API}/reports/payment-schedule/mark-paid/",
+        {"lease_id": lease.pk, "period_start": str(lease.start_date)},
+    )
+    this_year, before = date.today().year, date.today().year - 1
+
+    last = relative.get(f"{API}/reports/yearly/?year={before}").data
+    assert (last["year"], last["first_year"], last["last_year"]) == (before, before, this_year + 1)
+    series = last["series"][0]
+    assert [m["month"] for m in series["months"]] == [f"{before}-{n:02d}" for n in range(1, 13)]
+    # November and December of one lease; the other owner's rent is not counted.
+    assert (Decimal(series["expected"]), Decimal(series["collected"])) == (2000, 1000)
+
+    now = relative.get(f"{API}/reports/yearly/").data
+    assert now["year"] == this_year
+    # The whole year as the schedule has it, including months still to come.
+    assert Decimal(now["series"][0]["expected"]) == 12000
+
+
+def test_yearly_rent_stays_within_the_years_with_data(world):
+    admin = world["admin"]
+    year = date.today().year
+    assert admin.get(f"{API}/reports/yearly/?year=1990").data["year"] == year
+    # Open-ended leases have rent scheduled next year, and no further is offered.
+    assert admin.get(f"{API}/reports/yearly/?year=2999").data["year"] == year + 1
+    assert admin.get(f"{API}/reports/yearly/?year=abc").status_code == 400
+
+
+
+def test_what_is_due_matches_the_schedule(world):
+    admin = world["admin"]
+    year = date.today().year
+    # Starts next year, billed every six months: nothing is recorded for it yet.
+    Lease.objects.filter(pk=world["mine"]["lease"].pk).update(
+        start_date=date(year + 1, 1, 1), billing_interval_months=6
+    )
+    data = admin.get(f"{API}/reports/yearly/?year={year + 1}").data
+    months = [Decimal(m["expected"]) for m in data["series"][0]["months"]]
+    assert months[0] == 7000 and months[6] == 7000  # 6000 for the half year + 1000 monthly
+    assert months[1] == 1000
+    assert Decimal(data["series"][0]["collected"]) == 0
+
+    back = date.today().month - 1
+    schedule = admin.get(
+        f"{API}/reports/payment-schedule/?months_back={back - 12}&months={24 - back}"
+    ).data
+    in_schedule = sum(
+        Decimal(p["amount"])
+        for prop in schedule["properties"] for unit in prop["units"] for p in unit["periods"]
+        if p["amount"] and p["month"].startswith(str(year + 1))
+    )
+    assert Decimal(data["series"][0]["expected"]) == in_schedule
+
+
+def test_this_months_due_includes_rent_starting_later_in_the_month(world):
+    today = date.today()
+    later = today + relativedelta(days=1)
+    if later.month != today.month:
+        pytest.skip("no later day this month")
+    Lease.objects.filter(pk=world["mine"]["lease"].pk).update(start_date=later)
+    Invoice.objects.all().delete()
+    data = world["admin"].get(f"{API}/reports/dashboard/").data
+    assert Decimal(data["expected_this_month"][0]["amount"]) == 2000

@@ -1,132 +1,149 @@
+@import '@fontsource-variable/inter';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /*
- * Design system
- * -------------
- * Containers (cards, tables, panels, page headers) are square: radius 0.
- * Interactive controls carry a 2px hairline radius so they read as crisp
- * rather than accidental. Elevation comes from borders, not shadows —
- * a shadow is reserved for things that genuinely float above the page
- * (drawer, modal). Nothing else casts one.
+ * Palette: Yellow Green #bdd358, Pale Amber #e5e059, Lobster Pink #e5625e,
+ * Rosy Granite #999799, White. The brights are fills with dark text on them;
+ * where a hue has to be read as text on white, a darker step of it is used.
+ * Colours are RGB channels so Tailwind can apply opacity.
  */
 :root {
-  --radius-control: 2px;
-  --radius-container: 0px;
+	color-scheme: light;
+	--brand: 189 211 88;
+	--on-brand: 31 36 8;
+	--sun: 229 224 89;
+	--coral: 229 98 94;
+	--on-coral: 42 8 7;
 
-  --line: #e2e8f0;
-  --line-strong: #cbd5e1;
-  --ink: #0f172a;
-  --text: #1e293b;
-  --muted: #64748b;
-  --faint: #94a3b8;
+	--canvas: 245 244 245;
+	--surface: 255 255 255;
+	--raised: 255 255 255;
+	--subtle: 250 249 250;
+	--fill: 236 235 236;
+	--line: 228 226 228;
+	--ink: 32 30 32;
+	--muted: 107 105 107; /* Rosy Granite, darkened to read */
+	--accent: 84 99 22; /* Yellow Green as text */
+	--chart: 128 150 36;
+	--good: 76 92 14;
+	--warn: 108 98 0;
+	--bad: 178 48 44;
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--canvas: 19 18 19;
+	--surface: 28 27 28;
+	--raised: 37 35 37;
+	--subtle: 24 23 24;
+	--fill: 50 48 50;
+	--line: 53 51 53;
+	--ink: 242 241 242;
+	--muted: 153 151 153;
+	--accent: 189 211 88;
+	--chart: 189 211 88;
+	--good: 189 211 88;
+	--warn: 229 224 89;
+	--bad: 255 134 130;
 }
 
 @layer base {
-  html,
-  body {
-    height: 100%;
-    overflow: hidden;
-  }
-  html {
-    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  /* Keyboard focus stays visible; mouse clicks don't leave a ring behind. */
-  :focus-visible {
-    outline: 2px solid theme('colors.primary.500');
-    outline-offset: 1px;
-  }
+	body {
+		@apply bg-canvas font-sans text-sm leading-normal text-ink antialiased;
+		font-feature-settings: 'cv11';
+		-webkit-tap-highlight-color: transparent;
+	}
+	:focus-visible {
+		outline: 2px solid rgb(var(--accent) / 0.6);
+		outline-offset: 2px;
+	}
 }
 
 @layer components {
-  /* ── Buttons ─────────────────────────────────────────────────
-     Fixed height and whitespace-nowrap: a long label (French
-     "Enregistrer les modifications") must never wrap to two lines
-     and change the height of the row it sits in. */
-  .btn-base {
-    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap px-3.5
-           text-sm font-medium transition-colors
-           disabled:cursor-not-allowed disabled:opacity-50;
-    border-radius: var(--radius-control);
-  }
-  .btn-primary {
-    @apply btn-base bg-primary-600 text-white hover:bg-primary-700;
-  }
-  .btn-secondary {
-    @apply btn-base border border-gray-300 bg-white text-gray-700 hover:bg-gray-50;
-  }
-  .btn-danger {
-    @apply btn-base bg-red-700 text-white hover:bg-red-800;
-  }
-  /* Destructive but not the primary action on the screen. */
-  .btn-danger-quiet {
-    @apply btn-base border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50;
-  }
-  /* For the ink page masthead: primary-600 on #031927 is only 2.41:1, under the
-     3:1 WCAG minimum for a UI component boundary. White on ink is 17.9:1. */
-  .btn-on-dark {
-    @apply btn-base bg-white text-slate-900 hover:bg-slate-100;
-  }
+	/* Taller on phones for touch, compact with a pointer. */
+	.btn {
+		@apply inline-flex min-h-11 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-control px-4
+			text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-50 sm:min-h-8 sm:px-3 sm:text-[13px];
+	}
+	.btn-primary {
+		@apply btn bg-brand text-on-brand shadow-button hover:brightness-95 active:brightness-90;
+	}
+	.btn-secondary {
+		@apply btn border border-line bg-surface text-ink shadow-button hover:bg-subtle active:bg-fill;
+	}
+	.btn-plain {
+		@apply btn px-2 text-accent hover:bg-accent/10 sm:px-2;
+	}
+	.btn-danger {
+		@apply btn bg-coral text-on-coral shadow-button hover:brightness-95;
+	}
+	.btn-danger-plain {
+		@apply btn text-bad hover:bg-bad/10;
+	}
+	.btn-icon {
+		@apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-muted transition
+			hover:bg-fill hover:text-ink disabled:opacity-30 sm:h-8 sm:w-8;
+	}
 
-  /* Size modifier — declared after every variant so it always wins,
-     whichever variant it is combined with. */
-  .btn-sm {
-    @apply h-8 px-3 text-xs;
-  }
+	/* 16px text on phones: anything smaller makes iOS zoom on focus. */
+	.input {
+		@apply block w-full min-w-0 rounded-control border border-line bg-surface px-3 text-base text-ink shadow-button
+			placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-[3px] focus:ring-accent/25
+			disabled:opacity-50 sm:text-sm;
+		min-height: 2.75rem;
+	}
+	.input[aria-invalid='true'] {
+		@apply border-bad;
+	}
+	textarea.input {
+		@apply py-2;
+	}
+	@media (min-width: 640px) {
+		.input {
+			min-height: 2rem;
+		}
+	}
+	.label {
+		@apply mb-1 block text-[13px] font-medium text-ink;
+	}
+	input[type='checkbox'] {
+		@apply h-4 w-4 shrink-0;
+		accent-color: rgb(var(--brand));
+	}
 
-  /* ── Form controls ───────────────────────────────────────── */
-  .input {
-    @apply block h-9 w-full border border-gray-300 bg-white px-3 text-sm text-gray-900
-           placeholder-gray-400 transition-colors
-           focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500
-           disabled:cursor-not-allowed disabled:bg-gray-50;
-    border-radius: var(--radius-control);
-  }
-  /* textarea and select share .input but must not be locked to one row's height */
-  textarea.input,
-  select[multiple].input {
-    @apply h-auto py-2;
-  }
-  .label {
-    @apply mb-1 block text-xs font-medium text-gray-700;
-  }
+	.card {
+		@apply rounded-card border border-line bg-surface shadow-card;
+	}
+	.row {
+		@apply flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-subtle active:bg-fill;
+	}
+	.rows > * + * {
+		@apply border-t border-line;
+	}
+	/* Anything that floats from a field. Above the side panel, which is z-50. */
+	.popover {
+		@apply z-[80] overflow-hidden rounded-card border border-line bg-raised text-ink shadow-overlay outline-none;
+	}
+	.option {
+		@apply flex min-h-11 cursor-pointer select-none items-center gap-2 rounded-control px-2 outline-none
+			data-[disabled]:pointer-events-none data-[highlighted]:bg-fill data-[selected]:bg-fill data-[disabled]:opacity-40 sm:min-h-8;
+	}
+	.menu-item {
+		@apply flex w-full cursor-pointer select-none items-center gap-2 rounded-control px-2 py-1.5 font-medium outline-none data-[highlighted]:bg-fill;
+	}
+	.section-title {
+		@apply mb-2 text-base font-semibold;
+	}
+}
 
-  /* ── Containers ──────────────────────────────────────────── */
-  .card {
-    @apply border border-gray-200 bg-white;
-    border-radius: var(--radius-container);
-  }
-  /* Page masthead: a flat band, not a floating rounded block. */
-  .page-header {
-    @apply border-b border-gray-200 bg-white px-6 py-4;
-    border-radius: var(--radius-container);
-  }
-
-  /* ── Badges ──────────────────────────────────────────────── */
-  .badge {
-    @apply inline-flex items-center px-2 py-0.5 text-xs font-medium;
-    border-radius: var(--radius-control);
-  }
-
-  /* ── Action bars ─────────────────────────────────────────── */
-  /* Footer of a drawer or modal. Holds Cancel/Save only — record
-     actions live in .danger-zone inside the body — but it still
-     wraps rather than overflowing if a translation runs long. */
-  .action-bar {
-    @apply flex flex-wrap items-center justify-end gap-2;
-  }
-  /* Record-level actions (terminate, delete, ...) grouped inside the
-     panel body, away from the confirm/cancel controls. */
-  .danger-zone {
-    @apply mt-6 border border-gray-200 bg-gray-50 p-4;
-    border-radius: var(--radius-container);
-  }
-  .danger-zone__title {
-    @apply mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500;
-  }
-  .danger-zone__actions {
-    @apply mt-3 flex flex-wrap gap-2;
-  }
+/* Which default logo shows follows the theme, from first paint. */
+.logo-for-dark,
+:root[data-theme='dark'] .logo-for-light {
+	display: none;
+}
+:root[data-theme='dark'] .logo-for-dark {
+	display: block;
 }

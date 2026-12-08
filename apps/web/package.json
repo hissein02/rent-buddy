@@ -27,7 +27,14 @@
   },
   "type": "module",
   "dependencies": {
-    "svelte-i18n": "^4.0.1"
+    "@fontsource-variable/inter": "^5.3.1",
+    "@internationalized/date": "^3.12.4",
+    "@lucide/svelte": "^1.89.0",
+    "@tanstack/table-core": "^8.21.3",
+    "bits-ui": "^2.24.0",
+    "chart.js": "^4.6.3",
+    "svelte-i18n": "^4.0.1",
+    "svelte-sonner": "^1.2.3"
   },
   "overrides": {
     "cookie": "^0.7.2",
