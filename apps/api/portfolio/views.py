@@ -105,6 +105,7 @@ class UnitViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     queryset = Unit.objects.select_related("building", "building__owner").all()
     serializer_class = UnitSerializer
     permission_classes = [IsAuthenticated]
+    filterset_fields = ["is_active"]
     search_fields = ["name", "building__name"]
     ordering_fields = ["name", "building__name", "created_at"]
     ordering = ["building__name", "name"]

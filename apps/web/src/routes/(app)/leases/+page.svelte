@@ -86,7 +86,7 @@
 			placeholder: $t('leases.selectUnit'),
 			optionsFor: (v) =>
 				units
-					.filter((u) => v.show_all_units || !u.is_occupied)
+					.filter((u) => u.is_active && (v.show_all_units || !u.is_occupied))
 					.map((u) => ({ value: u.id, label: `${u.property_name} · ${u.name}` }))
 		},
 		{

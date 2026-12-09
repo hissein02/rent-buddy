@@ -83,6 +83,10 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"end_date": "The end date is before the start date."}
             )
+        unit = attrs.get("unit")
+        # A retired unit takes no new lease; moving an old lease's dates is still fine.
+        if unit and not unit.is_active and (not self.instance or unit != self.instance.unit):
+            raise serializers.ValidationError({"unit": "This unit is inactive."})
         self._check_no_overlap(attrs, start, end)
         return attrs
 

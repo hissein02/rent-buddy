@@ -99,6 +99,7 @@
 		"floor": "Étage",
 		"area": "Surface (m²)",
 		"noUnits": "Aucun logement trouvé",
+		"inactive": "Inactif",
 		"occupied": "Occupé",
 		"vacant": "Vacant",
 		"apartment": "Appartement",

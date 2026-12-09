@@ -99,6 +99,7 @@
 		"floor": "Floor",
 		"area": "Area (m²)",
 		"noUnits": "No units found",
+		"inactive": "Inactive",
 		"occupied": "Occupied",
 		"vacant": "Vacant",
 		"apartment": "Apartment",

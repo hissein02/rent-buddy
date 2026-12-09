@@ -102,5 +102,16 @@ class UnitSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    def validate_is_active(self, value):
+        unit = self.instance
+        if unit and unit.is_active and not value:
+            from tenants.models import LeaseStatus
+
+            if unit.leases.filter(status=LeaseStatus.ACTIVE).exists():
+                raise serializers.ValidationError(
+                    "This unit has a current or upcoming lease. End the lease first."
+                )
+        return value
+
     def get_has_files(self, obj):
         return has_files(obj)

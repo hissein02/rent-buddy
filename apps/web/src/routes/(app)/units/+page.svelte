@@ -8,14 +8,18 @@
 	import FilesPanel from '$lib/components/FilesPanel.svelte';
 	import ResourcePage from '$lib/components/ResourcePage.svelte';
 	import type { Field, Values } from '$lib/ui/forms';
+	import Segmented from '$lib/ui/Segmented.svelte';
+	import type { Tone } from '$lib/ui/tones';
 
 	let properties = $state.raw<Property[]>([]);
 	onMount(async () => (properties = (await api.properties.list('page_size=1000')).results));
 
 	const types = ['apartment', 'studio', 'villa', 'office', 'shop', 'warehouse', 'parking', 'other'];
 	const typeName = (u: Unit) => $t(`units.${u.unit_type}`);
-	const status = (u: Unit) => $t(u.is_occupied ? 'units.occupied' : 'units.vacant');
-	const tone = (u: Unit) => (u.is_occupied ? 'good' : 'neutral') as 'good' | 'neutral';
+	let active = $state('');
+	const status = (u: Unit) =>
+		$t(!u.is_active ? 'units.inactive' : u.is_occupied ? 'units.occupied' : 'units.vacant');
+	const tone = (u: Unit): Tone => (!u.is_active ? 'warn' : u.is_occupied ? 'good' : 'neutral');
 
 	const fields = $derived<Field[]>([
 		{
@@ -76,6 +80,7 @@
 	emptyText={$t('units.noUnits')}
 	{columns}
 	{compact}
+	filter={active ? `is_active=${active}` : ''}
 	load={(params) => api.units.list(params.toString())}
 	createLabel={$t('units.addUnit')}
 	createFields={fields}
@@ -101,6 +106,18 @@
 	update={(u, v) => api.units.update(u.id, payload(v))}
 	remove={(u) => api.units.delete(u.id)}
 >
+	{#snippet filters()}
+		<Segmented
+			tabs
+			bind:value={active}
+			label={$t('common.status')}
+			options={[
+				{ value: '', label: $t('common.all') },
+				{ value: 'true', label: $t('common.active') },
+				{ value: 'false', label: $t('common.inactive') }
+			]}
+		/>
+	{/snippet}
 	{#snippet extra(unit)}
 		{#key unit.id}<FilesPanel of="unit" id={unit.id} />{/key}
 	{/snippet}
