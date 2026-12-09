@@ -36,6 +36,23 @@ def _sync_rent_due(user):
     close_ended_leases(user, leases)
 
 
+def _unit_filter(request) -> list[int] | None:
+    """The units the overview is limited to, or None for all of them.
+
+    `units` is a comma-separated list of ids. Given but empty, it means none.
+    """
+    if "units" not in request.query_params:
+        return None
+    try:
+        return [int(part) for part in request.query_params["units"].split(",") if part.strip()]
+    except ValueError:
+        raise ValueError("The units must be a list of numbers.") from None
+
+
+def _in_units(queryset, unit_ids, path: str):
+    return queryset if unit_ids is None else queryset.filter(**{f"{path}__in": unit_ids})
+
+
 def _by_currency(rows):
     totals = {}
     for currency, amount in rows:
@@ -43,7 +60,7 @@ def _by_currency(rows):
     return [{"currency": c, "amount": str(a)} for c, a in sorted(totals.items())]
 
 
-def _scheduled_rent(user, year: int) -> dict:
+def _scheduled_rent(user, year: int, unit_ids=None) -> dict:
     """{(currency, month): (due, received)} for a year, exactly as the schedule
     shows it: recorded periods plus the ones still to come."""
     today = date.today()
@@ -51,6 +68,7 @@ def _scheduled_rent(user, year: int) -> dict:
     schedule = compute_payment_schedule(
         months_back=(today.year - year) * 12 + today.month - 1,
         months_ahead=(year + 1 - today.year) * 12 - (today.month - 1),
+        unit_ids=unit_ids,
         user=user,
     )
     for prop in schedule["properties"]:
@@ -68,19 +86,21 @@ def _scheduled_rent(user, year: int) -> dict:
     return totals
 
 
-def _scheduled_years(rent, user, current: int) -> tuple[int, int]:
+def _scheduled_years(rent, user, current: int, unit_ids=None) -> tuple[int, int]:
     """First and last year that have anything to show."""
     span = rent.aggregate(first=Min("due_date"), last=Max("due_date"))
     first = min(span["first"].year, current) if span["first"] else current
     last = max(span["last"].year, current) if span["last"] else current
-    for lease in scope_leases(Lease.objects.filter(status=LeaseStatus.ACTIVE), user):
+    active = _in_units(Lease.objects.filter(status=LeaseStatus.ACTIVE), unit_ids, "unit")
+    for lease in scope_leases(active, user):
         ahead = lease.end_date.year if lease.end_date else current + 1
         last = max(last, min(ahead, current + 1), lease.start_date.year)
     return first, last
 
 
-def _rent_records(user):
-    return scope_invoices(Invoice.objects.exclude(status=InvoiceStatus.VOID), user).select_related(
+def _rent_records(user, unit_ids=None):
+    records = scope_invoices(Invoice.objects.exclude(status=InvoiceStatus.VOID), user)
+    return _in_units(records, unit_ids, "lease__unit").select_related(
         "lease__tenant", "lease__unit__building"
     )
 
@@ -94,14 +114,17 @@ class YearlyRentView(APIView):
     def get(self, request):
         current = date.today().year
         _sync_rent_due(request.user)
-        first, last = _scheduled_years(_rent_records(request.user), request.user, current)
+        unit_ids = _unit_filter(request)
+        first, last = _scheduled_years(
+            _rent_records(request.user, unit_ids), request.user, current, unit_ids
+        )
         try:
             year = int(request.query_params.get("year") or current)
         except ValueError:
             raise ValueError("The year must be a number.") from None
         year = min(max(year, first), last)
 
-        totals = _scheduled_rent(request.user, year)
+        totals = _scheduled_rent(request.user, year, unit_ids)
 
         series = []
         for currency in sorted({currency for currency, _month in totals}) or [
@@ -132,19 +155,22 @@ class DashboardKPIView(APIView):
         user = request.user
         _sync_rent_due(user)
         today = date.today()
+        unit_ids = _unit_filter(request)
 
-        rent = _rent_records(user)
+        rent = _rent_records(user, unit_ids)
 
         this_month = [
             (currency, due, received)
-            for (currency, month), (due, received) in _scheduled_rent(user, today.year).items()
+            for (currency, month), (due, received) in _scheduled_rent(
+                user, today.year, unit_ids
+            ).items()
             if month == today.month
         ]
         overdue = list(
             rent.filter(due_date__lt=today, paid_amount__lt=F("total_amount")).order_by("due_date")
         )
 
-        units = scope_units(Unit.objects.filter(is_active=True), user)
+        units = scope_units(_in_units(Unit.objects.filter(is_active=True), unit_ids, "pk"), user)
         total_units = units.count()
         occupied = (
             units.filter(leases__status=LeaseStatus.ACTIVE, leases__start_date__lte=today)
@@ -154,9 +180,13 @@ class DashboardKPIView(APIView):
 
         expiring = (
             scope_leases(
-                Lease.objects.filter(
-                    status=LeaseStatus.ACTIVE,
-                    end_date__lte=today + timedelta(days=60),
+                _in_units(
+                    Lease.objects.filter(
+                        status=LeaseStatus.ACTIVE,
+                        end_date__lte=today + timedelta(days=60),
+                    ),
+                    unit_ids,
+                    "unit",
                 ),
                 user,
             )

@@ -160,3 +160,33 @@ def test_schedule_can_be_limited_to_one_owner(admin_client):
     only = admin_client.get(f"{API}/reports/payment-schedule/?owner={owner}").data
     assert len(everyone["properties"]) == 2
     assert [p["id"] for p in only["properties"]] == [mine.unit.building_id]
+
+
+def test_the_overview_can_be_limited_to_some_units(admin_client):
+    from tenants.models import LeaseStatus
+    from tenants.tests.factories import LeaseFactory
+
+    first_of_month = date.today().replace(day=1)
+    one = LeaseFactory(status=LeaseStatus.ACTIVE, start_date=first_of_month)
+    two = LeaseFactory(status=LeaseStatus.ACTIVE, start_date=first_of_month)
+    url = f"{API}/reports/dashboard/"
+
+    everything = admin_client.get(url).data
+    assert everything["total_units"] == 2
+
+    only_one = admin_client.get(url, {"units": str(one.unit_id)}).data
+    assert only_one["total_units"] == 1
+    assert [row["lease_id"] for row in only_one["overdue"]] in ([], [one.pk])
+    both = admin_client.get(url, {"units": f"{one.unit_id},{two.unit_id}"}).data
+    assert both["total_units"] == 2
+
+    nothing = admin_client.get(url, {"units": ""}).data
+    assert nothing["total_units"] == 0
+    assert nothing["collected_this_month"] == [] and nothing["overdue"] == []
+
+    # The yearly chart follows the same filter.
+    year = admin_client.get(f"{API}/reports/yearly/", {"units": ""}).data
+    assert all(Decimal(s["expected"]) == 0 for s in year["series"])
+    full = admin_client.get(f"{API}/reports/yearly/").data
+    assert any(Decimal(s["expected"]) > 0 for s in full["series"])
+    assert admin_client.get(url, {"units": "abc"}).status_code == 400

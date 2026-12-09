@@ -200,6 +200,14 @@
 		"allocation_one": "allocation",
 		"allocation_other": "allocations"
 	},
+	"filters": {
+		"owners": "Owners",
+		"properties": "Properties",
+		"units": "Units",
+		"none": "None",
+		"selectAll": "Select all",
+		"unselectAll": "Unselect all"
+	},
 	"files": {
 		"title": "Files",
 		"add": "Add file",

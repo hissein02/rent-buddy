@@ -3,11 +3,12 @@
 	import { ChevronRight } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
-	import type { CurrencyAmount, DashboardKPI } from '$lib/api/types';
+	import type { CurrencyAmount, DashboardKPI, Owner, Property, Unit } from '$lib/api/types';
 	import { currentUser } from '$lib/stores/auth';
 	import PaymentSheet, { type RentDue } from '$lib/components/PaymentSheet.svelte';
 	import YearCard from '$lib/components/YearCard.svelte';
 	import Empty from '$lib/ui/Empty.svelte';
+	import MultiSelect from '$lib/ui/MultiSelect.svelte';
 	import PageHeader from '$lib/ui/PageHeader.svelte';
 	import Skeleton from '$lib/ui/Skeleton.svelte';
 	import { formatCurrency, formatDate, lateness } from '$lib/utils/format';
@@ -17,15 +18,72 @@
 	let changes = $state(0);
 	let rent = $state.raw<RentDue | null>(null);
 
+	// Filters: everything is selected until the user narrows it down. Narrowing a
+	// level resets the levels below it to everything that is left.
+	let owners = $state.raw<Owner[]>([]);
+	let properties = $state.raw<Property[]>([]);
+	let units = $state.raw<Unit[]>([]);
+	let pickedOwners = $state<(string | number)[]>([]);
+	let pickedProperties = $state<(string | number)[]>([]);
+	let pickedUnits = $state<(string | number)[]>([]);
+
+	const propertyOptions = $derived(
+		properties
+			.filter((p) => pickedOwners.includes(p.owner))
+			.map((p) => ({ value: p.id, label: p.name }))
+	);
+	const unitOptions = $derived(
+		units
+			.filter((u) => pickedProperties.includes(u.building))
+			.map((u) => ({
+				value: u.id,
+				label: properties.length > 1 ? `${u.property_name} · ${u.name}` : u.name
+			}))
+	);
+
+	function pickOwners(ids: (string | number)[]) {
+		pickProperties(properties.filter((p) => ids.includes(p.owner)).map((p) => p.id));
+	}
+	function pickProperties(ids: (string | number)[]) {
+		pickedProperties = ids;
+		pickedUnits = units.filter((u) => ids.includes(u.building)).map((u) => u.id);
+	}
+
+	// Units are what the figures are filtered on; nothing is sent while all are selected.
+	const filter = $derived(
+		pickedUnits.length === units.length ? '' : `units=${pickedUnits.join(',')}`
+	);
+
+	let request = 0;
 	async function load() {
+		const mine = ++request;
 		try {
-			data = await api.reports.dashboard();
+			const result = await api.reports.dashboard(filter);
+			if (mine !== request) return;
+			data = result;
 			error = '';
 		} catch (e) {
-			error = e instanceof Error ? e.message : String(e);
+			if (mine === request) error = e instanceof Error ? e.message : String(e);
 		}
 	}
-	onMount(load);
+	$effect(() => {
+		void filter;
+		load();
+	});
+
+	onMount(async () => {
+		const [o, p, u] = await Promise.all([
+			api.owners.list('page_size=1000'),
+			api.properties.list('page_size=1000'),
+			api.units.list('page_size=1000')
+		]);
+		owners = o.results;
+		properties = p.results;
+		units = u.results;
+		pickedOwners = owners.map((x) => x.id);
+		pickedProperties = properties.map((x) => x.id);
+		pickedUnits = units.map((x) => x.id);
+	});
 
 	const money = (rows: CurrencyAmount[]) =>
 		rows.length
@@ -80,6 +138,30 @@
 </script>
 
 <PageHeader title={$t('nav.dashboard')} />
+
+{#if owners.length > 1 || properties.length > 1 || units.length > 1}
+	<div class="mb-4 flex flex-wrap items-center gap-2">
+		{#if owners.length > 1}
+			<MultiSelect
+				label={$t('filters.owners')}
+				bind:selected={pickedOwners}
+				options={owners.map((o) => ({ value: o.id, label: o.display_name }))}
+				onchange={pickOwners}
+			/>
+		{/if}
+		{#if properties.length > 1}
+			<MultiSelect
+				label={$t('filters.properties')}
+				bind:selected={pickedProperties}
+				options={propertyOptions}
+				onchange={pickProperties}
+			/>
+		{/if}
+		{#if units.length > 1}
+			<MultiSelect label={$t('filters.units')} bind:selected={pickedUnits} options={unitOptions} />
+		{/if}
+	</div>
+{/if}
 
 {#if error}
 	<div class="card">
@@ -137,7 +219,7 @@
 		</section>
 	</div>
 
-	<YearCard refresh={changes} />
+	<YearCard refresh={changes} {filter} />
 
 	<div class="mt-6 grid gap-6 lg:grid-cols-2">
 		<section class="min-w-0">

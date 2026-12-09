@@ -200,6 +200,14 @@
 		"allocation_one": "affectation",
 		"allocation_other": "affectations"
 	},
+	"filters": {
+		"owners": "Propriétaires",
+		"properties": "Propriétés",
+		"units": "Unités",
+		"none": "Aucun",
+		"selectAll": "Tout sélectionner",
+		"unselectAll": "Tout désélectionner"
+	},
 	"files": {
 		"title": "Fichiers",
 		"add": "Ajouter un fichier",

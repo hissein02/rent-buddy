@@ -11,7 +11,7 @@
 	import { formatCurrency } from '$lib/utils/format';
 
 	/** One calendar year of rent: the total, and the months it is made of. */
-	let { refresh = 0 }: { refresh?: number } = $props();
+	let { refresh = 0, filter = '' }: { refresh?: number; filter?: string } = $props();
 
 	const thisYear = new Date().getFullYear();
 
@@ -26,7 +26,9 @@
 		const mine = ++request;
 		loading = true;
 		try {
-			const result = await api.reports.yearly(wanted);
+			const params = new URLSearchParams(filter);
+			params.set('year', String(wanted));
+			const result = await api.reports.yearly(params.toString());
 			if (mine !== request) return;
 			data = result;
 			if (!result.series.some((s) => s.currency === currency)) currency = result.series[0].currency;
@@ -38,7 +40,7 @@
 	}
 
 	$effect(() => {
-		void refresh;
+		void [refresh, filter];
 		load(year);
 	});
 

@@ -48,6 +48,7 @@ def compute_payment_schedule(
     months_ahead: int = 6,
     property_id: int | None = None,
     owner_id: int | None = None,
+    unit_ids: list[int] | None = None,
     user=None,
 ) -> dict:
     """Months, and for each property its let units with one entry per month."""
@@ -76,6 +77,8 @@ def compute_payment_schedule(
         leases = leases.filter(unit__building_id=property_id)
     if owner_id:
         leases = leases.filter(unit__building__owner_id=owner_id)
+    if unit_ids is not None:
+        leases = leases.filter(unit_id__in=unit_ids)
 
     by_month = {
         (invoice.lease_id, _get_month_key(invoice.period_start)): invoice

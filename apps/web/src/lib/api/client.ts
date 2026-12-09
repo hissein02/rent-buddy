@@ -329,9 +329,9 @@ export const api = {
 
 	// Payment schedule and dashboard
 	reports: {
-		dashboard: () => apiFetch<import('./types').DashboardKPI>('/reports/dashboard/'),
-		yearly: (year?: number) =>
-			apiFetch<import('./types').YearlyRent>(`/reports/yearly/${year ? `?year=${year}` : ''}`),
+		dashboard: (params = '') =>
+			apiFetch<import('./types').DashboardKPI>(`/reports/dashboard/?${params}`),
+		yearly: (params = '') => apiFetch<import('./types').YearlyRent>(`/reports/yearly/?${params}`),
 		schedule: (params = '') =>
 			apiFetch<import('./types').PaymentSchedule>(`/reports/payment-schedule/?${params}`)
 	},
