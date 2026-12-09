@@ -31,24 +31,33 @@ to know what has been paid, what is overdue and what is due next.
 
 **Rent**
 
-- Payment schedule by tenant and month
+- Payment schedule with one row per unit and one item per lease, filtered by owner and property
+- Exact start and end dates of each rent period
 - Full and partial payments, with an optional note and undo
 - Payment history, where entries can be corrected or deleted
 - Monthly, quarterly, half-yearly or yearly rent, in USD, EUR or FCFA
 - Amounts in whole units, rounded down
-- Leases close automatically after their end date
-- Several leases per unit, one after another, to plan ahead or add past leases; dates cannot overlap
+- Several leases per unit, one after another, to plan ahead or add past leases; dates cannot overlap, and the calendars grey out dates that are taken
+- Leases not yet started are shown as Future
+- Leases close automatically after their end date, and can be marked as expired from the lease panel once it is reached
 
 **Overview**
 
 - Amount collected this month, overdue rent and occupancy
 - Rent by month for any year
 - Leases ending within 60 days
+- Filters by owner, property and unit, each with multiple selection
 
 **Records**
 
 - Owners, properties, units, tenants and leases
+- Units can be set inactive once retired: they keep their history but take no new lease, and cannot be deactivated while a lease is current or upcoming
 - Dated notes on properties and leases
+- Files attached to leases, payments, tenants, properties and units, such as contracts and receipts, with a paperclip in the lists where there are some
+  - Up to 10 MB each: PDF, images, Word, Excel, CSV and text
+  - PDFs and images open in a preview; other files download
+  - iPhone photos (HEIC) are converted to JPEG
+  - Stored apart from the public media folder and only served to signed-in users
 
 **Access**
 
@@ -231,6 +240,7 @@ alias rb="docker compose --env-file .env.prod -f compose.prod.yml"
 | Update | `git pull && rb up -d --build` |
 | Reset a password | `rb exec api python manage.py changepassword USERNAME` |
 | Add an admin from the server | `rb exec api python manage.py createsuperuser` |
+| Record rent and close ended leases now | `rb exec api python manage.py sync_rent` |
 | Stop | `rb down` (adding `-v` deletes all data) |
 
 ### Backup and restore
@@ -241,8 +251,9 @@ Back up regularly and keep copies away from the server.
 # Database
 rb exec -T db pg_dump -U rentbuddy -Fc rentbuddy > backup-$(date +%F).dump
 
-# Uploaded files
+# Uploaded files: the logo, and the files attached to records
 rb cp api:/app/media ./media-$(date +%F)
+rb cp api:/app/private ./private-$(date +%F)
 ```
 
 Restoring the database replaces its current content:
@@ -269,6 +280,7 @@ apps/api/
   billing/         rent due, payments, allocations
   reports/         schedule, overview, payment actions
   notes/           dated notes
+  attachments/     files kept with records, with their preview and download
   audit/           record of changes and deletions
   settings_app/    application name and logo
 apps/web/
@@ -288,6 +300,7 @@ deploy/            web server configuration
 | Add owners | Yes | Yes, linked to the account |
 | Delete owners | Yes | No |
 | Notes | All | Shared notes and their own |
+| Files on leases, payments, tenants, properties and units | All | Those of linked owners; delete only their own |
 | User accounts, application name and logo | Yes | No |
 
 The API refuses standard accounts by default. An endpoint is opened to them only when its
@@ -295,12 +308,19 @@ data is filtered to their records.
 
 ### Rent records
 
-A lease owes the monthly rent multiplied by the payment frequency at the start of each
+A unit can hold several leases as long as their dates do not overlap. A lease owes the monthly rent multiplied by the payment frequency at the start of each
 period. The record for a period is created once, after it falls due, by the hourly
 `sync_rent` command (the `scheduler` service in the production setup) or when the
 schedule or overview is opened. The same command closes leases whose end date has passed.
 Unpaid rent on a closed lease stays recorded and keeps showing as overdue. Payments are
 applied to a period, which sets it to paid or partly paid. No invoice documents are produced.
+
+### Files
+
+Files are kept in `apps/api/private`, which is the `private_files` volume in the Compose
+files. It is not the `media` folder, which the web server hands out to anyone. Deleting a
+file, or the payment or lease it belongs to, also deletes it from disk. Undoing a payment
+deletes its files.
 
 ### Notes
 
