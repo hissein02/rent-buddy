@@ -110,32 +110,6 @@ def reopen_if_extended(lease: Lease) -> None:
     lease.save(update_fields=["status", "updated_at"])
 
 
-def activate_lease(lease: Lease, actor) -> Lease:
-    """Transition a lease from DRAFT to ACTIVE."""
-    if lease.status != LeaseStatus.DRAFT:
-        raise ValueError(f"Cannot activate lease in status '{lease.status}'.")
-
-    with transaction.atomic():
-        # Lock the unit so two activations cannot both pass the check.
-        type(lease.unit).objects.select_for_update().get(pk=lease.unit_id)
-        if find_conflicting_lease(lease.unit_id, lease.start_date, lease.end_date, lease.pk):
-            raise ValueError("Another lease on this unit covers some of these dates.")
-
-        lease.status = LeaseStatus.ACTIVE
-        lease.save(update_fields=["status", "updated_at"])
-
-        AuditLog.objects.create(
-            actor=actor,
-            action=AuditAction.UPDATE,
-            object_type="Lease",
-            object_id=str(lease.pk),
-            object_repr=str(lease),
-            reason="Lease activated",
-        )
-
-    return lease
-
-
 def terminate_lease(lease: Lease, reason: str, termination_date: date, actor) -> Lease:
     """Terminate an active lease."""
     if lease.status != LeaseStatus.ACTIVE:

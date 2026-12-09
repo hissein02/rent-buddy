@@ -48,7 +48,6 @@
 	},
 	"status": {
 		"lease": {
-			"draft": "Brouillon",
 			"future": "À venir",
 			"active": "Actif",
 			"expired": "Expiré",
@@ -141,9 +140,7 @@
 		"endDate": "Date de fin",
 		"rentAmount": "Loyer (par mois)",
 		"noLeases": "Aucun bail trouvé",
-		"activate": "Activer",
 		"terminated": "Bail résilié",
-		"activated": "Bail activé",
 		"expired": "Bail marqué comme expiré",
 		"markExpired": "Marquer comme expiré",
 		"reachedEnd": "Ce bail a atteint sa date de fin. Marquez-le comme expiré pour le clôturer.",

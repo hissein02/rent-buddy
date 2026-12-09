@@ -54,18 +54,11 @@ def test_ended_lease_still_records_the_months_before_it_ended(client):
     assert Invoice.objects.filter(lease=lease).count() == 3
 
 
-def test_a_unit_cannot_have_two_active_leases(client):
-    first = make_lease()
-    second = make_lease(unit=first.unit, status=LeaseStatus.DRAFT)
-    assert client.post(f"{API}/leases/{second.pk}/activate/").status_code == 400
-
-
 def test_status_cannot_be_changed_by_editing_the_lease(client):
-    first = make_lease()
-    second = make_lease(unit=first.unit, status=LeaseStatus.DRAFT)
-    client.patch(f"{API}/leases/{second.pk}/", {"status": "active"})
-    second.refresh_from_db()
-    assert second.status == LeaseStatus.DRAFT
+    lease = make_lease(status=LeaseStatus.EXPIRED, end_date=date.today() - timedelta(days=1))
+    client.patch(f"{API}/leases/{lease.pk}/", {"status": "active"})
+    lease.refresh_from_db()
+    assert lease.status == LeaseStatus.EXPIRED
 
 
 def test_end_date_before_start_date_is_refused(client):

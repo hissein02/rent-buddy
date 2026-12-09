@@ -25,15 +25,7 @@
 	}
 </script>
 
-{#if lease.status === 'draft'}
-	<button
-		type="button"
-		class="btn-primary mt-4 w-full"
-		onclick={() => run(() => api.leases.activate(lease.id), $t('leases.activated'))}
-	>
-		{$t('leases.activate')}
-	</button>
-{:else if lease.status === 'active'}
+{#if lease.status === 'active'}
 	{#if lease.end_date && lease.end_date <= today()}
 		<p class="mt-4 text-sm text-muted">{$t('leases.reachedEnd')}</p>
 		<button

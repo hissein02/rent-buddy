@@ -54,7 +54,7 @@ to know what has been paid, what is overdue and what is due next.
 - Units can be set inactive once retired: they keep their history but take no new lease, and cannot be deactivated while a lease is current or upcoming
 - Dated notes on properties and leases
 - Files attached to leases, payments, tenants, properties and units, such as contracts and receipts, with a paperclip in the lists where there are some
-  - Up to 10 MB each: PDF, images, Word, Excel, CSV and text
+  - Up to 10 MB each: PDF, images, Word, Excel, CSV and text; the content must match the extension
   - PDFs and images open in a preview; other files download
   - iPhone photos (HEIC) are converted to JPEG
   - Stored apart from the public media folder and only served to signed-in users

@@ -119,7 +119,7 @@
 			</div>
 		</dl>
 	{/snippet}
-	{#snippet extra(payment)}
-		{#key payment.id}<FilesPanel of="payment" id={payment.id} />{/key}
+	{#snippet extra(payment, _done, refresh)}
+		{#key payment.id}<FilesPanel of="payment" id={payment.id} onchange={refresh} />{/key}
 	{/snippet}
 </ResourcePage>

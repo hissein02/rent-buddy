@@ -9,7 +9,6 @@ export const toneClasses: Record<Tone, string> = {
 };
 
 export const leaseTone: Record<string, Tone> = {
-	draft: 'neutral',
 	active: 'good',
 	future: 'accent',
 	expired: 'warn',

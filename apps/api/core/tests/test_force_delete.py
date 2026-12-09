@@ -112,7 +112,7 @@ class TestForceDelete:
         assert len(snap["allocation"]) == 1
 
     def test_works_on_a_lease_with_no_attachments_at_all(self, admin_client):
-        lease = LeaseFactory(status=LeaseStatus.DRAFT)
+        lease = LeaseFactory(status=LeaseStatus.EXPIRED)
 
         res = admin_client.delete(
             f"/api/v1/leases/{lease.pk}/force-delete/", {"confirm": True}, format="json"

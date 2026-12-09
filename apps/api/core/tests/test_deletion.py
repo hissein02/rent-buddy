@@ -79,7 +79,7 @@ class TestDeleteIsAudited:
 
     def test_snapshot_survives_decimal_valued_read_only_fields(self, admin_client):
         """Amounts must reach the JSON column as text, not as raw Decimals."""
-        lease = LeaseFactory(status=LeaseStatus.DRAFT, rent_unit_price=Decimal("1000.00"))
+        lease = LeaseFactory(status=LeaseStatus.EXPIRED, rent_unit_price=Decimal("1000.00"))
 
         res = admin_client.delete(f"/api/v1/leases/{lease.pk}/")
         assert res.status_code == 204
@@ -135,7 +135,7 @@ class TestTerminateLease:
         assert entry.reason == "Non-payment"
 
     def test_cannot_terminate_a_lease_that_is_not_active(self, admin_client):
-        lease = LeaseFactory(status=LeaseStatus.DRAFT)
+        lease = LeaseFactory(status=LeaseStatus.EXPIRED)
 
         res = admin_client.post(
             f"/api/v1/leases/{lease.pk}/terminate/", self._payload(), format="json"
@@ -143,4 +143,4 @@ class TestTerminateLease:
 
         # A rule violation, not a server fault — and it says which status blocked it.
         assert res.status_code == 400
-        assert "draft" in res.data["detail"]
+        assert "expired" in res.data["detail"]

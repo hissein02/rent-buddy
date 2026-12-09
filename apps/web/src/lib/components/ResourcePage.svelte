@@ -73,7 +73,8 @@
 		/** Return true to handle a failed delete yourself. */
 		onremoveerror?: (row: T, error: unknown) => Promise<boolean>;
 		details?: Snippet<[T]>;
-		extra?: Snippet<[T, () => Promise<void>]>;
+		/** Receives the row, `done` (close the panel and reload) and `refresh` (reload only). */
+		extra?: Snippet<[T, () => Promise<void>, () => Promise<void>]>;
 	} = $props();
 
 	const PAGE_SIZE = 25;
@@ -279,7 +280,7 @@
 		<FormFields {fields} bind:values {errors} />
 	</form>
 	{#if editing}
-		{@render extra?.(editing, done)}
+		{@render extra?.(editing, done, refresh)}
 		{#if remove && canRemove(editing)}
 			<div class="mt-8 border-t border-line pt-4">
 				<button class="btn-danger-plain -ml-2" onclick={() => editing && destroy(editing)}>

@@ -39,7 +39,6 @@ def test_rent_and_payments_are_rounded_down(admin):
         },
     )
     assert made.data["rent_unit_price"] == "999.00"
-    admin.post(f"{API}/leases/{made.data['id']}/activate/")
     body = {"lease_id": made.data["id"], "period_start": str(date.today().replace(day=1))}
     paid = admin.post(f"{API}/reports/payment-schedule/mark-paid/", {**body, "amount": "500.90"})
     assert paid.status_code == 200, paid.data

@@ -298,8 +298,6 @@ export const api = {
 			}),
 		expire: (id: number) =>
 			apiFetch<import('./types').Lease>(`/leases/${id}/expire/`, { method: 'POST' }),
-		activate: (id: number) =>
-			apiFetch<import('./types').Lease>(`/leases/${id}/activate/`, { method: 'POST' }),
 		terminate: (id: number, data: unknown) =>
 			apiFetch<import('./types').Lease>(`/leases/${id}/terminate/`, {
 				method: 'POST',

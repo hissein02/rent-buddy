@@ -18,7 +18,6 @@ from .serializers import (
     TenantSerializer,
 )
 from .services import (
-    activate_lease,
     close_ended_leases,
     expire_lease,
     force_delete_lease,
@@ -76,17 +75,6 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
         lease = serializer.save()
         if lease.end_date != old_end:
             reopen_if_extended(lease)
-
-    @action(
-        detail=True,
-        methods=["post"],
-        url_path="activate",
-        permission_classes=[IsAuthenticated],
-    )
-    def activate(self, request, pk=None):
-        lease = self.get_object()
-        result = activate_lease(lease, request.user)
-        return Response(LeaseSerializer(result, context={"request": request}).data)
 
     @action(
         detail=True,

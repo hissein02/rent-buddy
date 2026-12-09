@@ -42,7 +42,6 @@ class Tenant(models.Model):
 
 
 class LeaseStatus(models.TextChoices):
-    DRAFT = "draft", "Draft"
     ACTIVE = "active", "Active"
     EXPIRED = "expired", "Expired"
     TERMINATED = "terminated", "Terminated"
@@ -60,7 +59,7 @@ class Lease(models.Model):
     status = models.CharField(
         max_length=20,
         choices=LeaseStatus.choices,
-        default=LeaseStatus.DRAFT,
+        default=LeaseStatus.ACTIVE,
     )
 
     # Dates

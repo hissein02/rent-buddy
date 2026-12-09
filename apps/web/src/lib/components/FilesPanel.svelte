@@ -13,9 +13,14 @@
 	 */
 	let {
 		of,
-		id
-	}: { of: 'lease' | 'payment' | 'invoice' | 'tenant' | 'property' | 'unit'; id: number } =
-		$props();
+		id,
+		onchange
+	}: {
+		of: 'lease' | 'payment' | 'invoice' | 'tenant' | 'property' | 'unit';
+		id: number;
+		/** Called after a file was added or removed, so lists can update their paperclip. */
+		onchange?: () => void;
+	} = $props();
 
 	const query = $derived(`${of}=${id}`);
 
@@ -42,6 +47,7 @@
 		try {
 			await action();
 			await load(query);
+			onchange?.();
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);
 		} finally {

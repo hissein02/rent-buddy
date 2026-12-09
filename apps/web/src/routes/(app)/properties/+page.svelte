@@ -92,8 +92,8 @@
 	update={(p, v) => api.properties.update(p.id, v)}
 	remove={(p) => api.properties.delete(p.id)}
 >
-	{#snippet extra(property)}
-		{#key property.id}<FilesPanel of="property" id={property.id} />{/key}
+	{#snippet extra(property, _done, refresh)}
+		{#key property.id}<FilesPanel of="property" id={property.id} onchange={refresh} />{/key}
 		<NotesPanel property={property.id} />
 	{/snippet}
 </ResourcePage>

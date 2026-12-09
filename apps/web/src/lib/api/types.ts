@@ -121,7 +121,7 @@ export interface Lease {
 	unit_name: string;
 	tenant: number;
 	tenant_name: string;
-	status: 'draft' | 'active' | 'expired' | 'terminated';
+	status: 'active' | 'expired' | 'terminated';
 	has_files: boolean;
 	start_date: string;
 	end_date: string | null;

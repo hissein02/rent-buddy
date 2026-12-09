@@ -43,7 +43,7 @@ class LeaseFactory(DjangoModelFactory):
 
     unit = factory.SubFactory(UnitFactory)
     tenant = factory.SubFactory(TenantFactory)
-    status = LeaseStatus.DRAFT
+    status = LeaseStatus.ACTIVE
     start_date = factory.Faker("date_this_year")
     rent_unit_price = factory.Faker("pydecimal", left_digits=5, right_digits=2, positive=True)
     currency = Currency.XAF

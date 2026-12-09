@@ -181,7 +181,11 @@
 		{/if}
 		{#if error}<p role="alert" class="mt-3 text-sm text-bad">{error}</p>{/if}
 		{#if shown.invoice_id && shown.paid > 0}
-			{#key shown.invoice_id}<FilesPanel of="invoice" id={shown.invoice_id} />{/key}
+			{#key shown.invoice_id}<FilesPanel
+					of="invoice"
+					id={shown.invoice_id}
+					onchange={ondone}
+				/>{/key}
 		{/if}
 		{#if shown.paid > 0}
 			<button class="btn-danger-plain -ml-2 mt-6" onclick={undo} disabled={saving}>

@@ -12,6 +12,7 @@ from core.tests.test_standard_access import API, world  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
 URL = f"{API}/attachments/"
+PNG = b"\x89PNG\r\n\x1a\nrest"
 
 
 @pytest.fixture(autouse=True)
@@ -57,7 +58,7 @@ def test_a_file_can_be_added_to_a_lease_and_downloaded(world):  # noqa: F811
 
 def test_a_file_can_be_added_to_a_payment(world):  # noqa: F811
     payment = make_payment(world["mine"]["lease"])
-    assert upload(world["admin"], "receipt.png", b"x", payment=payment.pk).status_code == 201
+    assert upload(world["admin"], "receipt.png", PNG, payment=payment.pk).status_code == 201
 
 
 def test_a_file_needs_exactly_one_target(world):  # noqa: F811
@@ -191,7 +192,7 @@ def test_pdfs_and_images_can_be_previewed_other_files_cannot(world):  # noqa: F8
     lease = world["mine"]["lease"].pk
     admin = world["admin"]
     pdf = upload(admin, "plan.pdf", b"%PDF-1.4", lease=lease).data
-    sheet = upload(admin, "figures.xlsx", b"x", lease=lease).data
+    sheet = upload(admin, "figures.xlsx", b"PK\x03\x04", lease=lease).data
     assert pdf["previewable"] and not sheet["previewable"]
 
     shown = admin.get(f"{URL}{pdf['id']}/preview/")
@@ -205,7 +206,7 @@ def test_pdfs_and_images_can_be_previewed_other_files_cannot(world):  # noqa: F8
 
 
 def test_an_owner_cannot_preview_someone_elses_file(world):  # noqa: F811
-    added = upload(world["admin"], "a.png", b"x", lease=world["mine"]["lease"].pk)
+    added = upload(world["admin"], "a.png", PNG, lease=world["mine"]["lease"].pk)
     assert world["relative"].get(f"{URL}{added.data['id']}/preview/").status_code == 404
 
 
@@ -260,3 +261,40 @@ def test_a_broken_heic_file_is_refused(world):  # noqa: F811
     response = upload(world["admin"], "bad.heic", b"not an image", lease=world["mine"]["lease"].pk)
     assert response.status_code == 400
     assert Attachment.objects.count() == 0
+
+
+@pytest.mark.parametrize(
+    "name,content",
+    [
+        ("fake.pdf", b"<html><script>alert(1)</script></html>"),
+        ("fake.png", b"%PDF-1.4"),
+        ("fake.jpg", b"not a jpeg"),
+        ("fake.webp", b"RIFF1234AVI "),
+        ("fake.docx", b"plain text pretending"),
+        ("fake.xls", b"PK\x03\x04zip"),
+        ("fake.txt", b"binary\x00data"),
+    ],
+)
+def test_a_file_whose_content_does_not_match_its_type_is_refused(world, name, content):  # noqa: F811
+    response = upload(world["admin"], name, content, lease=world["mine"]["lease"].pk)
+    assert response.status_code == 400
+    assert Attachment.objects.count() == 0
+
+
+@pytest.mark.parametrize(
+    "name,content",
+    [
+        ("a.pdf", b"%PDF-1.7\n..."),
+        ("a.png", b"\x89PNG\r\n\x1a\nrest"),
+        ("a.jpg", b"\xff\xd8\xff\xe0rest"),
+        ("a.webp", b"RIFF\x00\x00\x00\x00WEBPVP8 "),
+        ("a.docx", b"PK\x03\x04rest"),
+        ("a.xlsx", b"PK\x03\x04rest"),
+        ("a.doc", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1rest"),
+        ("a.csv", "nom,montant\nÉlise,100\n".encode()),
+        ("a.txt", b"hello"),
+    ],
+)
+def test_genuine_files_of_each_accepted_type_are_taken(world, name, content):  # noqa: F811
+    response = upload(world["admin"], name, content, lease=world["mine"]["lease"].pk)
+    assert response.status_code == 201, response.data

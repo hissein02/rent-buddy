@@ -3,7 +3,6 @@
 	import { onMount } from 'svelte';
 	import { FileText } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
-	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api/client';
 	import type { Lease, Tenant, Unit } from '$lib/api/types';
 	import FilesPanel from '$lib/components/FilesPanel.svelte';
@@ -150,13 +149,7 @@
 
 	async function create(v: Values) {
 		const { show_all_units: _, ...data } = v;
-		const lease = await api.leases.create({ ...data, end_date: v.end_date || null });
-		// Activate at once, so it shows up in the payment schedule.
-		try {
-			await api.leases.activate(lease.id);
-		} catch (e) {
-			toast.error(e instanceof Error ? e.message : String(e));
-		}
+		await api.leases.create({ ...data, end_date: v.end_date || null });
 		await loadOptions();
 	}
 
@@ -289,7 +282,7 @@
 				{lease.notes}
 			</p>{/if}
 	{/snippet}
-	{#snippet extra(lease, done)}
+	{#snippet extra(lease, done, refresh)}
 		{#key lease.id}
 			<LeaseActions
 				{lease}
@@ -298,7 +291,7 @@
 					await loadOptions();
 				}}
 			/>
-			<FilesPanel of="lease" id={lease.id} />
+			<FilesPanel of="lease" id={lease.id} onchange={refresh} />
 			<NotesPanel lease={lease.id} />
 		{/key}
 	{/snippet}

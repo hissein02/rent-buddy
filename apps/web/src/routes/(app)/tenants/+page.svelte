@@ -77,7 +77,7 @@
 	update={(x, v) => api.tenants.update(x.id, v)}
 	remove={(x) => api.tenants.delete(x.id)}
 >
-	{#snippet extra(tenant)}
-		{#key tenant.id}<FilesPanel of="tenant" id={tenant.id} />{/key}
+	{#snippet extra(tenant, _done, refresh)}
+		{#key tenant.id}<FilesPanel of="tenant" id={tenant.id} onchange={refresh} />{/key}
 	{/snippet}
 </ResourcePage>

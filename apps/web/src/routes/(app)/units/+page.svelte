@@ -118,7 +118,7 @@
 			]}
 		/>
 	{/snippet}
-	{#snippet extra(unit)}
-		{#key unit.id}<FilesPanel of="unit" id={unit.id} />{/key}
+	{#snippet extra(unit, _done, refresh)}
+		{#key unit.id}<FilesPanel of="unit" id={unit.id} onchange={refresh} />{/key}
 	{/snippet}
 </ResourcePage>

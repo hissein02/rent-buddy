@@ -3,24 +3,8 @@ from datetime import date, timedelta
 import pytest
 
 from tenants.models import LeaseStatus
-from tenants.services import activate_lease, get_next_invoice_period_start, terminate_lease
+from tenants.services import get_next_invoice_period_start, terminate_lease
 from tenants.tests.factories import LeaseFactory, UserFactory
-
-
-@pytest.mark.django_db
-class TestActivateLease:
-    def test_activates_draft_lease(self):
-        actor = UserFactory()
-        lease = LeaseFactory(status=LeaseStatus.DRAFT, start_date=date.today())
-        activate_lease(lease, actor)
-        lease.refresh_from_db()
-        assert lease.status == LeaseStatus.ACTIVE
-
-    def test_cannot_activate_already_active(self):
-        actor = UserFactory()
-        lease = LeaseFactory(status=LeaseStatus.ACTIVE, start_date=date.today())
-        with pytest.raises(ValueError):
-            activate_lease(lease, actor)
 
 
 @pytest.mark.django_db
@@ -35,9 +19,9 @@ class TestTerminateLease:
         assert lease.status == LeaseStatus.TERMINATED
         assert lease.end_date == date.today()
 
-    def test_cannot_terminate_draft(self):
+    def test_cannot_terminate_an_expired_lease(self):
         actor = UserFactory()
-        lease = LeaseFactory(status=LeaseStatus.DRAFT, start_date=date.today())
+        lease = LeaseFactory(status=LeaseStatus.EXPIRED, start_date=date.today())
         with pytest.raises(ValueError):
             terminate_lease(lease, reason="test", termination_date=date.today(), actor=actor)
 
@@ -54,7 +38,7 @@ class TestGetNextInvoicePeriodStart:
         assert result == today
 
     def test_returns_none_for_inactive_lease(self):
-        lease = LeaseFactory(status=LeaseStatus.DRAFT, start_date=date.today())
+        lease = LeaseFactory(status=LeaseStatus.EXPIRED, start_date=date.today())
         assert get_next_invoice_period_start(lease) is None
 
     def test_returns_none_for_future_period(self):

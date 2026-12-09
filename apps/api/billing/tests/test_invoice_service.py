@@ -41,7 +41,7 @@ def test_a_period_is_only_recorded_once():
 
 
 def test_inactive_leases_owe_nothing():
-    assert generate_invoice(active(status=LeaseStatus.DRAFT), FIRST, UserFactory()) is None
+    assert generate_invoice(active(status=LeaseStatus.EXPIRED), FIRST, UserFactory()) is None
 
 
 def test_a_period_cut_short_by_the_lease_end_is_prorated():

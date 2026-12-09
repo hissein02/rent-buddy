@@ -48,7 +48,6 @@
 	},
 	"status": {
 		"lease": {
-			"draft": "Draft",
 			"future": "Future",
 			"active": "Active",
 			"expired": "Expired",
@@ -141,9 +140,7 @@
 		"endDate": "End Date",
 		"rentAmount": "Rent (per month)",
 		"noLeases": "No leases found",
-		"activate": "Activate",
 		"terminated": "Lease terminated",
-		"activated": "Lease activated",
 		"expired": "Lease marked as expired",
 		"markExpired": "Mark as expired",
 		"reachedEnd": "This lease has reached its end date. Mark it as expired to close it.",

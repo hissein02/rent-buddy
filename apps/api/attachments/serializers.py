@@ -16,6 +16,7 @@ from core.scoping import (
     scope_units,
 )
 
+from .content import matches_extension
 from .images import CONVERTED, convert_to_jpeg
 from .models import TARGETS, Attachment, is_previewable
 
@@ -76,6 +77,10 @@ class AttachmentSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
         if file.size > settings.ATTACHMENT_MAX_BYTES:
             limit = settings.ATTACHMENT_MAX_BYTES // (1024 * 1024)
             raise serializers.ValidationError(f"The file is larger than {limit} MB.")
+        if not matches_extension(file, extension):
+            raise serializers.ValidationError(
+                f"This file is not a valid .{extension} file. Its content does not match its type."
+            )
         if extension in CONVERTED:
             try:
                 return convert_to_jpeg(file)
