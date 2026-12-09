@@ -4,6 +4,7 @@
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type {
+		Owner,
 		PaymentSchedule,
 		Property,
 		SchedulePeriod,
@@ -25,7 +26,9 @@
 
 	// `month` drives the phone view; the desktop grid shows its half year.
 	let month = $state(thisMonth);
+	let owner = $state('');
 	let property = $state('');
+	let owners = $state.raw<Owner[]>([]);
 	let properties = $state.raw<Property[]>([]);
 	let schedule = $state.raw<PaymentSchedule | null>(null);
 	let error = $state('');
@@ -35,7 +38,7 @@
 	const months = $derived(Array.from({ length: 6 }, (_, i) => fromIndex(first + i)));
 
 	let request = 0;
-	async function load(start: number, only: string) {
+	async function load(start: number, only: string, byOwner: string) {
 		const mine = ++request;
 		// The API takes its window relative to the current month.
 		const now = index(thisMonth);
@@ -44,6 +47,7 @@
 			months: String(start + 6 - now)
 		});
 		if (only) params.set('property', only);
+		if (byOwner) params.set('owner', byOwner);
 		try {
 			const result = await api.reports.schedule(params.toString());
 			if (mine !== request) return;
@@ -54,46 +58,57 @@
 		}
 	}
 	$effect(() => {
-		load(first, property);
+		load(first, property, owner);
 	});
-	const reload = () => load(first, property);
+	const reload = () => load(first, property, owner);
 
-	onMount(async () => (properties = (await api.properties.list('page_size=1000')).results));
+	onMount(async () => {
+		[properties, owners] = await Promise.all([
+			api.properties.list('page_size=1000').then((r) => r.results),
+			api.owners.list('page_size=1000').then((r) => r.results)
+		]);
+	});
 
-	const periodOf = (unit: ScheduleUnit, at: string) =>
-		unit.periods.find((p) => p.month === at && p.status !== 'no_lease');
+	/** Properties offered in the filter: those of the chosen owner. */
+	const shownProperties = $derived(
+		owner ? properties.filter((p) => String(p.owner) === owner) : properties
+	);
+	// Switching owner drops a property that is not theirs.
+	$effect(() => {
+		if (property && !shownProperties.some((p) => String(p.id) === property)) property = '';
+	});
+
+	const periodsOf = (unit: ScheduleUnit, at: string) => unit.periods.filter((p) => p.month === at);
 
 	/** Units with something due in the chosen month, for the phone list. */
 	const groups = $derived(
 		(schedule?.properties ?? [])
 			.map((p) => ({
 				...p,
-				due: p.units.flatMap((unit) => {
-					const period = periodOf(unit, month);
-					return period ? [{ unit, period }] : [];
-				})
+				due: p.units.flatMap((unit) => periodsOf(unit, month).map((period) => ({ unit, period })))
 			}))
 			.filter((p) => p.due.length)
 	);
 	/** One total per currency, never added together. */
 	const sum = (pick: (p: SchedulePeriod) => string | null) => {
 		const totals = new Map<string, number>();
-		for (const { unit, period } of groups.flatMap((g) => g.due)) {
-			totals.set(unit.currency, (totals.get(unit.currency) ?? 0) + Number(pick(period) ?? 0));
+		for (const { period } of groups.flatMap((g) => g.due)) {
+			totals.set(period.currency, (totals.get(period.currency) ?? 0) + Number(pick(period) ?? 0));
 		}
 		return [...totals].map(([currency, total]) => formatCurrency(total, currency)).join(' · ');
 	};
 
 	function open(period: SchedulePeriod, unit: ScheduleUnit, prop: ScheduleProperty) {
 		rent = {
-			title: unit.tenant_name,
+			title: period.tenant_name,
 			subtitle: `${prop.name} · ${unit.unit_name}`,
-			lease_id: unit.lease_id,
-			period_start: period.period_start as string,
+			lease_id: period.lease_id,
+			period_start: period.period_start,
+			period_end: period.period_end,
 			invoice_id: period.invoice_id,
 			amount: Number(period.amount),
 			paid: Number(period.paid ?? 0),
-			currency: unit.currency
+			currency: period.currency
 		};
 	}
 
@@ -102,14 +117,25 @@
 
 <PageHeader title={$t('schedule.title')}>
 	{#snippet actions()}
-		{#if properties.length > 1}
+		{#if owners.length > 1}
+			<Select
+				class="!w-52"
+				bind:value={owner}
+				label={$t('schedule.selectOwner')}
+				options={[
+					{ value: '', label: $t('schedule.selectOwner') },
+					...owners.map((o) => ({ value: String(o.id), label: o.display_name }))
+				]}
+			/>
+		{/if}
+		{#if shownProperties.length > 1 || property}
 			<Select
 				class="!w-56"
 				bind:value={property}
 				label={$t('schedule.selectProperty')}
 				options={[
 					{ value: '', label: $t('schedule.selectProperty') },
-					...properties.map((p) => ({ value: String(p.id), label: p.name }))
+					...shownProperties.map((p) => ({ value: String(p.id), label: p.name }))
 				]}
 			/>
 		{/if}
@@ -156,12 +182,12 @@
 		</Empty>
 	</div>
 {:else}
-	<!-- Large screens: six months side by side -->
+	<!-- Large screens: six months side by side, one row per unit -->
 	<div class="card hidden overflow-x-auto md:block">
-		<table class="w-full table-fixed text-sm" style="min-width: 44rem">
+		<table class="w-full table-fixed text-sm" style="min-width: 52rem">
 			<thead>
 				<tr class="border-b border-line bg-subtle text-xs text-muted">
-					<th class="w-52 px-4 py-2 text-left font-semibold">{$t('schedule.unit')}</th>
+					<th class="w-40 px-4 py-2 text-left font-semibold">{$t('schedule.unit')}</th>
 					{#each months as m}
 						<th class="px-1 py-2 font-semibold capitalize {m === thisMonth ? 'text-accent' : ''}"
 							>{formatMonth(m)}</th
@@ -169,48 +195,49 @@
 					{/each}
 				</tr>
 			</thead>
-			<tbody>
-				{#each schedule.properties as prop (prop.id)}
-					<tr class="border-t border-line">
-						<th colspan={7} class="px-4 pb-1 pt-3 text-left text-[13px] font-semibold"
-							>{prop.name}</th
-						>
+			{#each schedule.properties as prop (prop.id)}
+				<tbody>
+					<tr class="border-b border-line bg-subtle/60">
+						<th colspan={7} class="px-4 py-2 text-left text-[13px] font-semibold">{prop.name}</th>
 					</tr>
-					{#each prop.units as unit (unit.lease_id)}
-						<tr>
-							<th class="px-4 py-1.5 text-left font-normal">
-								<span class="block truncate font-medium">{unit.tenant_name}</span>
-								<span class="block truncate text-[13px] text-muted">{unit.unit_name}</span>
+					{#each prop.units as unit (unit.unit_id)}
+						<tr class="border-b border-line last:border-b-0">
+							<th class="px-4 py-3 text-left align-top font-medium">
+								<span class="block truncate">{unit.unit_name}</span>
 							</th>
 							{#each months as m}
-								{@const period = periodOf(unit, m)}
-								<td class="p-1 text-center">
-									{#if period}
-										<button
-											class="w-full rounded border px-1 py-1 transition hover:shadow-button hover:brightness-95 {toneClasses[
-												rentTone[period.status]
-											]}"
-											onclick={() => open(period, unit, prop)}
-											aria-label="{unit.tenant_name}, {formatMonth(m, 'long')}: {$t(
-												`rent.status.${period.status}`
-											)}"
-										>
-											<span class="block truncate text-xs font-semibold"
-												>{$t(`rent.status.${period.status}`)}</span
+								<td class="p-1 align-top">
+									<div class="flex flex-col gap-1">
+										{#each periodsOf(unit, m) as period (period.lease_id)}
+											<button
+												class="w-full rounded-control border px-2 py-1.5 text-left transition hover:shadow-button hover:brightness-95 {toneClasses[
+													rentTone[period.status]
+												]}"
+												onclick={() => open(period, unit, prop)}
+												aria-label="{period.tenant_name}, {formatMonth(m, 'long')}: {$t(
+													`rent.status.${period.status}`
+												)}"
 											>
-											<span class="block text-xs tabular-nums opacity-80"
-												>{formatNumber(period.amount ?? 0)}</span
-											>
-										</button>
-									{:else}
-										<span class="text-line">–</span>
-									{/if}
+												<span class="block truncate text-xs font-semibold"
+													>{$t(`rent.status.${period.status}`)}</span
+												>
+												<span class="block text-xs tabular-nums"
+													>{formatNumber(period.amount ?? 0)}</span
+												>
+												<span class="mt-0.5 block truncate text-[11px] opacity-70"
+													>{period.tenant_name}</span
+												>
+											</button>
+										{:else}
+											<span class="block py-3 text-center text-line">–</span>
+										{/each}
+									</div>
 								</td>
 							{/each}
 						</tr>
 					{/each}
-				{/each}
-			</tbody>
+				</tbody>
+			{/each}
 		</table>
 	</div>
 
@@ -231,16 +258,16 @@
 		{#each groups as prop (prop.id)}
 			<h2 class="section-title !mb-2 px-1">{prop.name}</h2>
 			<ul class="card rows mb-5 overflow-hidden">
-				{#each prop.due as { unit, period } (unit.lease_id)}
+				{#each prop.due as { unit, period } (period.lease_id)}
 					<li>
 						<button class="row" onclick={() => open(period, unit, prop)}>
 							<span class="min-w-0 flex-1">
-								<span class="block truncate font-medium">{unit.tenant_name}</span>
-								<span class="block truncate text-[13px] text-muted">{unit.unit_name}</span>
+								<span class="block truncate font-medium">{unit.unit_name}</span>
+								<span class="block truncate text-[13px] text-muted">{period.tenant_name}</span>
 							</span>
 							<span class="flex shrink-0 flex-col items-end gap-1">
 								<span class="text-sm tabular-nums"
-									>{formatCurrency(period.amount ?? 0, unit.currency)}</span
+									>{formatCurrency(period.amount ?? 0, period.currency)}</span
 								>
 								<Badge label={$t(`rent.status.${period.status}`)} tone={rentTone[period.status]} />
 							</span>

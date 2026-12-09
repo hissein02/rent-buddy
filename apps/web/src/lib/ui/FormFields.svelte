@@ -59,7 +59,7 @@
 					<Select
 						{id}
 						bind:value={values[field.key]}
-						options={field.options ?? []}
+						options={field.optionsFor?.(values) ?? field.options ?? []}
 						label={field.label}
 						placeholder={field.placeholder}
 						invalid={!!errors[field.key]}
@@ -70,6 +70,7 @@
 						bind:value={values[field.key]}
 						label={field.label}
 						clearable={!field.required}
+						unavailable={field.unavailable?.(values)}
 						invalid={!!errors[field.key]}
 					/>
 				{:else if field.type === 'number'}

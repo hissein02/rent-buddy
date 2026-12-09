@@ -13,7 +13,7 @@
 	const amount = (p: RecordedPayment) => formatCurrency(p.amount, p.currency);
 	const method = (p: RecordedPayment) => $t(`rent.methods.${p.payment_method}`);
 	const months = (p: RecordedPayment) =>
-		p.periods.map((day) => formatMonth(day.slice(0, 7), 'long')).join(', ') || '–';
+		p.periods.map((period) => formatMonth(period.start.slice(0, 7), 'long')).join(', ') || '–';
 
 	const columns = $derived<Column<RecordedPayment>[]>([
 		{
@@ -95,6 +95,14 @@
 			<div class="flex justify-between gap-3 px-4 py-2.5">
 				<dt class="text-muted">{$t('payments.rentFor')}</dt>
 				<dd class="text-right capitalize">{months(payment)}</dd>
+			</div>
+			<div class="flex justify-between gap-3 px-4 py-2.5">
+				<dt class="text-muted">{$t('rent.period')}</dt>
+				<dd class="text-right">
+					{#each payment.periods as period (period.start)}
+						<span class="block">{formatDate(period.start)} – {formatDate(period.end)}</span>
+					{/each}
+				</dd>
 			</div>
 			<div class="flex justify-between gap-3 px-4 py-2.5">
 				<dt class="text-muted">{$t('payments.recordedBy')}</dt>

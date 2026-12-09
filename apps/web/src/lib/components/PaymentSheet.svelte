@@ -4,6 +4,7 @@
 		subtitle: string;
 		lease_id?: number;
 		period_start: string;
+		period_end: string;
 		invoice_id: number | null;
 		amount: number;
 		paid: number;
@@ -109,8 +110,8 @@
 				{formatCurrency(balance > 0 ? balance : shown.paid, shown.currency)}
 			</p>
 			<p class="text-[13px] text-muted">
-				{$t('rent.periodStart')}
-				{formatDate(shown.period_start)}
+				{$t('rent.period')}
+				{formatDate(shown.period_start)} – {formatDate(shown.period_end)}
 				{#if shown.paid > 0 && balance > 0}
 					· {formatCurrency(shown.paid, shown.currency)} {$t('rent.received').toLowerCase()}
 				{/if}

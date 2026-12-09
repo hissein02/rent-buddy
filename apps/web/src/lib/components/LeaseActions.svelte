@@ -34,6 +34,16 @@
 		{$t('leases.activate')}
 	</button>
 {:else if lease.status === 'active'}
+	{#if lease.end_date && lease.end_date <= today()}
+		<p class="mt-4 text-sm text-muted">{$t('leases.reachedEnd')}</p>
+		<button
+			type="button"
+			class="btn-primary mt-3 w-full"
+			onclick={() => run(() => api.leases.expire(lease.id), $t('leases.expired'))}
+		>
+			{$t('leases.markExpired')}
+		</button>
+	{/if}
 	{#if !ending}
 		<button type="button" class="btn-secondary mt-4 w-full" onclick={() => (ending = true)}>
 			{$t('ui.endLease')}

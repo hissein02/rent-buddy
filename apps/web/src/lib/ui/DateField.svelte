@@ -16,13 +16,16 @@
 		label,
 		id,
 		clearable = false,
-		invalid = false
+		invalid = false,
+		unavailable
 	}: {
 		value: string;
 		label: string;
 		id?: string;
 		clearable?: boolean;
 		invalid?: boolean;
+		/** Dates that are greyed out and cannot be picked. */
+		unavailable?: (date: string) => boolean;
 	} = $props();
 
 	let open = $state(false);
@@ -48,6 +51,7 @@
 	onValueChange={pick}
 	locale={intl}
 	weekStartsOn={1}
+	isDateUnavailable={unavailable ? (date) => unavailable(date.toString()) : undefined}
 	weekdayFormat="short"
 	granularity="day"
 	fixedWeeks
@@ -128,7 +132,7 @@
 										{#each week as date}
 											<DatePicker.Cell {date} month={month.value} class="flex justify-center py-px">
 												<DatePicker.Day
-													class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-control tabular-nums outline-none hover:bg-fill focus-visible:ring-2 focus-visible:ring-accent data-[outside-month]:text-muted/50 data-[selected]:bg-brand data-[selected]:font-semibold data-[selected]:text-on-brand data-[today]:font-bold data-[today]:text-accent data-[selected]:data-[today]:text-on-brand"
+													class="flex h-9 w-9 cursor-pointer items-center justify-center rounded-control tabular-nums outline-none hover:bg-fill focus-visible:ring-2 focus-visible:ring-accent data-[outside-month]:text-muted/50 data-[unavailable]:cursor-not-allowed data-[unavailable]:bg-fill/60 data-[unavailable]:text-muted/40 data-[unavailable]:line-through data-[unavailable]:hover:bg-fill/60 data-[selected]:bg-brand data-[selected]:font-semibold data-[selected]:text-on-brand data-[today]:font-bold data-[today]:text-accent data-[selected]:data-[today]:text-on-brand"
 												/>
 											</DatePicker.Cell>
 										{/each}

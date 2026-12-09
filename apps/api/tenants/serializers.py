@@ -4,6 +4,7 @@ from core.money import WholeAmountField
 from core.scoping import ScopedRelationsMixin, scope_tenants, scope_units
 
 from .models import Lease, Tenant
+from .services import find_conflicting_lease
 
 
 class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
@@ -71,7 +72,32 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"end_date": "The end date is before the start date."}
             )
+        self._check_no_overlap(attrs, start, end)
         return attrs
+
+    def _check_no_overlap(self, attrs, start, end):
+        """A unit holds one lease at a time; dates of different leases may not overlap."""
+        instance = self.instance
+        unit = attrs.get("unit", instance.unit if instance else None)
+        if instance and (unit, start, end) == (
+            instance.unit,
+            instance.start_date,
+            instance.end_date,
+        ):
+            return  # nothing about the dates changed
+        if not (unit and start):
+            return
+        other = find_conflicting_lease(unit.pk, start, end, instance.pk if instance else None)
+        if not other:
+            return
+        until = other.end_date.isoformat() if other.end_date else "no end date"
+        message = (
+            f"This unit already has a lease from {other.start_date.isoformat()} to {until}. "
+            "Leases on one unit cannot overlap."
+        )
+        # Point at the date the user can fix: the start if it lands inside the other lease.
+        inside = other.start_date <= start and (other.end_date is None or start <= other.end_date)
+        raise serializers.ValidationError({"start_date" if inside else "end_date": message})
 
     def create(self, validated_data):
         user = self.context["request"].user

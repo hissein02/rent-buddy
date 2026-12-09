@@ -56,9 +56,9 @@ def _scheduled_rent(user, year: int) -> dict:
         for unit in prop["units"]:
             for period in unit["periods"]:
                 # A period that began last year can overlap January; it belongs there.
-                if period["amount"] is None or not period["month"].startswith(f"{year}-"):
+                if not period["month"].startswith(f"{year}-"):
                     continue
-                key = (unit["currency"], int(period["month"][5:]))
+                key = (period["currency"], int(period["month"][5:]))
                 due, received = totals.get(key, (Decimal("0"), Decimal("0")))
                 totals[key] = (
                     due + Decimal(period["amount"]),
@@ -145,7 +145,11 @@ class DashboardKPIView(APIView):
 
         units = scope_units(Unit.objects.filter(is_active=True), user)
         total_units = units.count()
-        occupied = units.filter(leases__status=LeaseStatus.ACTIVE).distinct().count()
+        occupied = (
+            units.filter(leases__status=LeaseStatus.ACTIVE, leases__start_date__lte=today)
+            .distinct()
+            .count()
+        )
 
         expiring = (
             scope_leases(
@@ -176,6 +180,8 @@ class DashboardKPIView(APIView):
                         "unit": i.lease.unit.name,
                         "property": i.lease.unit.building.name,
                         "due_date": str(i.due_date),
+                        "period_start": str(i.period_start),
+                        "period_end": str(i.period_end),
                         "balance": str(i.balance),
                         "amount": str(i.total_amount),
                         "paid": str(i.paid_amount),
@@ -251,12 +257,15 @@ class PaymentScheduleView(APIView):
         months_back = int(request.query_params.get("months_back", 3))
         property_id = request.query_params.get("property")
         property_id = int(property_id) if property_id else None
+        owner_id = request.query_params.get("owner")
+        owner_id = int(owner_id) if owner_id else None
 
         _sync_rent_due(request.user)
         schedule = compute_payment_schedule(
             months_back=months_back,
             months_ahead=months_ahead,
             property_id=property_id,
+            owner_id=owner_id,
             user=request.user,
         )
         return Response(schedule)

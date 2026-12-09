@@ -47,6 +47,7 @@ def compute_payment_schedule(
     months_back: int = 3,
     months_ahead: int = 6,
     property_id: int | None = None,
+    owner_id: int | None = None,
     user=None,
 ) -> dict:
     """Months, and for each property its let units with one entry per month."""
@@ -73,6 +74,8 @@ def compute_payment_schedule(
     leases = scope_leases(leases, user)
     if property_id:
         leases = leases.filter(unit__building_id=property_id)
+    if owner_id:
+        leases = leases.filter(unit__building__owner_id=owner_id)
 
     by_month = {
         (invoice.lease_id, _get_month_key(invoice.period_start)): invoice
@@ -83,17 +86,20 @@ def compute_payment_schedule(
     for lease in leases:
         building = lease.unit.building
         entry = properties.setdefault(
-            building.id, {"id": building.id, "name": building.name, "units": []}
+            building.id, {"id": building.id, "name": building.name, "units": {}}
+        )
+        unit = entry["units"].setdefault(
+            lease.unit_id, {"unit_id": lease.unit_id, "unit_name": lease.unit.name, "periods": []}
         )
 
-        periods = {}
-        for period_start, _end in _iter_billing_periods(lease, window_start, window_end):
+        seen = set()
+        for period_start, period_end in _iter_billing_periods(lease, window_start, window_end):
             month = _get_month_key(period_start)
-            if month in periods:
+            if month in seen:
                 continue
             invoice = by_month.get((lease.id, month))
             if invoice:
-                period_start = invoice.period_start
+                period_start, period_end = invoice.period_start, invoice.period_end
                 status = _period_status(invoice, today)
                 amount, paid = invoice.total_amount, str(invoice.paid_amount)
             elif lease.status != LeaseStatus.ACTIVE:
@@ -101,37 +107,27 @@ def compute_payment_schedule(
             else:
                 status = "overdue" if period_start < today else "future"
                 amount, paid = lease.rent_period_total, None
-            periods[month] = {
-                "month": month,
-                "status": status,
-                "amount": str(Decimal(amount)),
-                "paid": paid,
-                "invoice_id": invoice.id if invoice else None,
-                "period_start": period_start.isoformat(),
-            }
-
-        empty = {
-            "status": "no_lease",
-            "amount": None,
-            "paid": None,
-            "invoice_id": None,
-            "period_start": None,
-        }
-        for month in months:
-            periods.setdefault(month, {"month": month, **empty})
-
-        entry["units"].append(
-            {
-                "unit_name": lease.unit.name,
-                "tenant_name": lease.tenant.display_name,
-                "currency": lease.currency,
-                "lease_id": lease.id,
-                "periods": [periods[m] for m in sorted(periods)],
-            }
-        )
+            seen.add(month)
+            # Several leases of one unit can share a month: each gets its own entry.
+            unit["periods"].append(
+                {
+                    "month": month,
+                    "status": status,
+                    "amount": str(Decimal(amount)),
+                    "paid": paid,
+                    "invoice_id": invoice.id if invoice else None,
+                    "period_start": period_start.isoformat(),
+                    "period_end": period_end.isoformat(),
+                    "lease_id": lease.id,
+                    "tenant_name": lease.tenant.display_name,
+                    "currency": lease.currency,
+                }
+            )
 
     ordered = sorted(properties.values(), key=lambda p: p["name"])
     for entry in ordered:
-        entry["units"].sort(key=lambda u: u["unit_name"])
+        entry["units"] = sorted(entry["units"].values(), key=lambda u: u["unit_name"])
+        for unit in entry["units"]:
+            unit["periods"].sort(key=lambda p: (p["month"], p["period_start"]))
 
     return {"months": months, "properties": ordered}

@@ -27,7 +27,7 @@ def test_the_list_says_who_paid_what_for_which_month(world):  # noqa: F811
     row = world["admin"].get(URL).data["results"][0]
     assert row["id"] == payment.pk
     assert (row["tenant"], row["property"], row["unit"]) == ("Cousin tenant", "Cousin house", "A")
-    assert row["periods"] == [str(invoice.period_start)]
+    assert row["periods"] == [{"start": str(invoice.period_start), "end": str(invoice.period_end)}]
     assert Decimal(row["max_amount"]) == invoice.total_amount
 
 
@@ -116,3 +116,47 @@ def test_a_note_can_be_added_when_recording(world):  # noqa: F811
 def test_the_note_is_optional(world):  # noqa: F811
     payment, _ = pay(world)
     assert payment.notes == ""
+
+
+def test_schedule_has_one_row_per_unit_with_an_entry_per_lease(admin_client):
+    from datetime import timedelta
+
+    from portfolio.tests.factories import UnitFactory
+    from tenants.models import LeaseStatus
+    from tenants.tests.factories import LeaseFactory
+
+    month_start = date.today().replace(day=1)
+    unit = UnitFactory()
+    old = LeaseFactory(
+        unit=unit,
+        status=LeaseStatus.ACTIVE,
+        start_date=month_start - timedelta(days=60),
+        end_date=month_start + timedelta(days=9),
+    )
+    new = LeaseFactory(
+        unit=unit,
+        status=LeaseStatus.ACTIVE,
+        start_date=month_start + timedelta(days=10),
+        end_date=None,
+    )
+    data = admin_client.get(f"{API}/reports/payment-schedule/").data
+    units = [u for prop in data["properties"] for u in prop["units"]]
+    assert [u["unit_id"] for u in units] == [unit.pk]
+    this_month = month_start.strftime("%Y-%m")
+    assert {p["lease_id"] for p in units[0]["periods"] if p["month"] == this_month} == {
+        old.pk,
+        new.pk,
+    }
+
+
+def test_schedule_can_be_limited_to_one_owner(admin_client):
+    from tenants.models import LeaseStatus
+    from tenants.tests.factories import LeaseFactory
+
+    mine = LeaseFactory(status=LeaseStatus.ACTIVE, start_date=date.today().replace(day=1))
+    LeaseFactory(status=LeaseStatus.ACTIVE, start_date=date.today().replace(day=1))
+    owner = mine.unit.building.owner_id
+    everyone = admin_client.get(f"{API}/reports/payment-schedule/").data
+    only = admin_client.get(f"{API}/reports/payment-schedule/?owner={owner}").data
+    assert len(everyone["properties"]) == 2
+    assert [p["id"] for p in only["properties"]] == [mine.unit.building_id]

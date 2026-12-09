@@ -49,6 +49,7 @@
 	"status": {
 		"lease": {
 			"draft": "Draft",
+			"future": "Future",
 			"active": "Active",
 			"expired": "Expired",
 			"terminated": "Terminated"
@@ -142,6 +143,12 @@
 		"activate": "Activate",
 		"terminated": "Lease terminated",
 		"activated": "Lease activated",
+		"expired": "Lease marked as expired",
+		"markExpired": "Mark as expired",
+		"reachedEnd": "This lease has reached its end date. Mark it as expired to close it.",
+		"showAllUnits": "Show occupied units too",
+		"showAllUnitsHint": "Vacant units only by default. Include the others to plan ahead or add a past lease.",
+		"datesTakenHint": "Greyed-out dates are covered by another lease on this unit.",
 		"terminateReason": "Reason for termination",
 		"forceDeleteTitle": "Delete lease and all its records?",
 		"forceDeleteIntro": "This will permanently delete:",
@@ -159,6 +166,7 @@
 		"title": "Schedule",
 		"prevPeriod": "Previous",
 		"nextPeriod": "Next",
+		"selectOwner": "All owners",
 		"selectProperty": "All properties",
 		"unit": "Unit"
 	},
@@ -209,7 +217,7 @@
 		}
 	},
 	"rent": {
-		"periodStart": "Period starts",
+		"period": "Period",
 		"received": "Received",
 		"amount": "Amount",
 		"date": "Paid on",

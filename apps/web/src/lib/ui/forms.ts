@@ -18,6 +18,10 @@ export type Field = {
 		| 'toggle'
 		| 'checklist';
 	options?: Option[];
+	/** Options that depend on the other values of the form; wins over `options`. */
+	optionsFor?: (values: Values) => Option[];
+	/** For date fields: true for a date that cannot be chosen (YYYY-MM-DD). */
+	unavailable?: (values: Values) => (date: string) => boolean;
 	required?: boolean;
 	half?: boolean;
 	/** For number fields that may have a fraction. */

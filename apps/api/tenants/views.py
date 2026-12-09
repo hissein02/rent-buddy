@@ -18,6 +18,8 @@ from .serializers import (
 )
 from .services import (
     activate_lease,
+    close_ended_leases,
+    expire_lease,
     force_delete_lease,
     get_lease_deletion_plan,
     reopen_if_extended,
@@ -63,6 +65,11 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         return scope_leases(super().get_queryset(), self.request.user)
 
+    def list(self, request, *args, **kwargs):
+        # Close what ended since the scheduled job last ran, so the list is current.
+        close_ended_leases(request.user, self.get_queryset())
+        return super().list(request, *args, **kwargs)
+
     def perform_update(self, serializer):
         old_end = serializer.instance.end_date
         lease = serializer.save()
@@ -78,6 +85,17 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     def activate(self, request, pk=None):
         lease = self.get_object()
         result = activate_lease(lease, request.user)
+        return Response(LeaseSerializer(result, context={"request": request}).data)
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="expire",
+        permission_classes=[IsAuthenticated],
+    )
+    def expire(self, request, pk=None):
+        lease = self.get_object()
+        result = expire_lease(lease, request.user)
         return Response(LeaseSerializer(result, context={"request": request}).data)
 
     @action(

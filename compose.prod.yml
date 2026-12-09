@@ -42,6 +42,21 @@ services:
       db:
         condition: service_healthy
 
+  # Records rent that has fallen due and closes leases that have ended, every hour.
+  scheduler:
+    build:
+      context: ./apps/api
+      target: prod
+    restart: always
+    command: sh -c "while true; do python manage.py sync_rent; sleep 3600; done"
+    environment:
+      DATABASE_URL: *database-url
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env.prod}
+      ALLOWED_HOSTS: ${DOMAIN:?set DOMAIN in .env.prod}
+    depends_on:
+      db:
+        condition: service_healthy
+
   web:
     build:
       context: ./apps/web

@@ -37,6 +37,7 @@ to know what has been paid, what is overdue and what is due next.
 - Monthly, quarterly, half-yearly or yearly rent, in USD, EUR or FCFA
 - Amounts in whole units, rounded down
 - Leases close automatically after their end date
+- Several leases per unit, one after another, to plan ahead or add past leases; dates cannot overlap
 
 **Overview**
 
@@ -295,9 +296,11 @@ data is filtered to their records.
 ### Rent records
 
 A lease owes the monthly rent multiplied by the payment frequency at the start of each
-period. The record for a period is created once, when the schedule or overview is opened
-after it falls due. Payments are applied to a period, which sets it to paid or partly
-paid. No invoice documents are produced.
+period. The record for a period is created once, after it falls due, by the hourly
+`sync_rent` command (the `scheduler` service in the production setup) or when the
+schedule or overview is opened. The same command closes leases whose end date has passed.
+Unpaid rent on a closed lease stays recorded and keeps showing as overdue. Payments are
+applied to a period, which sets it to paid or partly paid. No invoice documents are produced.
 
 ### Notes
 

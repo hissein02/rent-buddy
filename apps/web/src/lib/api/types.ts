@@ -8,8 +8,8 @@ export interface RecordedPayment {
 	tenant: string;
 	unit: string;
 	property: string;
-	/** First day of each rent period the money was applied to. */
-	periods: string[];
+	/** The rent periods the money was applied to, first and last day each. */
+	periods: { start: string; end: string }[];
 	/** Null when the amount cannot be edited. */
 	max_amount: string | null;
 	recorded_by: string;
@@ -157,6 +157,8 @@ export interface DashboardKPI {
 		unit: string;
 		property: string;
 		due_date: string;
+		period_start: string;
+		period_end: string;
 		balance: string;
 		amount: string;
 		paid: string;
@@ -172,8 +174,7 @@ export interface DashboardKPI {
 }
 
 // Payment Schedule types
-export type PeriodStatus =
-	'paid' | 'partially_paid' | 'overdue' | 'issued' | 'future' | 'void' | 'no_lease';
+export type PeriodStatus = 'paid' | 'partially_paid' | 'overdue' | 'issued' | 'future' | 'void';
 
 export interface SchedulePeriod {
 	month: string;
@@ -181,14 +182,17 @@ export interface SchedulePeriod {
 	amount: string | null;
 	paid: string | null;
 	invoice_id: number | null;
-	period_start: string | null;
-}
-
-export interface ScheduleUnit {
-	unit_name: string;
+	period_start: string;
+	period_end: string;
+	lease_id: number;
 	tenant_name: string;
 	currency: string;
-	lease_id: number;
+}
+
+/** One unit; a month holds one period per lease that was running in it. */
+export interface ScheduleUnit {
+	unit_id: number;
+	unit_name: string;
 	periods: SchedulePeriod[];
 }
 

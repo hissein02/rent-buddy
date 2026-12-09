@@ -67,7 +67,10 @@ class RecordedPaymentSerializer(serializers.ModelSerializer):
         return _at_least_one(value)
 
     def get_periods(self, payment):
-        return sorted(str(a.invoice.period_start) for a in payment.allocations.all())
+        invoices = sorted(
+            (a.invoice for a in payment.allocations.all()), key=lambda i: i.period_start
+        )
+        return [{"start": str(i.period_start), "end": str(i.period_end)} for i in invoices]
 
     def get_max_amount(self, payment):
         ceiling = amount_ceiling(payment)

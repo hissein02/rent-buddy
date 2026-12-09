@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.conf import settings
 from django.db import models
 
@@ -110,4 +112,5 @@ class Unit(models.Model):
     def is_occupied(self):
         from tenants.models import LeaseStatus
 
-        return self.leases.filter(status=LeaseStatus.ACTIVE).exists()
+        # A lease starting later is planned, not yet living in the unit.
+        return self.leases.filter(status=LeaseStatus.ACTIVE, start_date__lte=date.today()).exists()

@@ -49,6 +49,7 @@
 	"status": {
 		"lease": {
 			"draft": "Brouillon",
+			"future": "À venir",
 			"active": "Actif",
 			"expired": "Expiré",
 			"terminated": "Résilié"
@@ -142,6 +143,12 @@
 		"activate": "Activer",
 		"terminated": "Bail résilié",
 		"activated": "Bail activé",
+		"expired": "Bail marqué comme expiré",
+		"markExpired": "Marquer comme expiré",
+		"reachedEnd": "Ce bail a atteint sa date de fin. Marquez-le comme expiré pour le clôturer.",
+		"showAllUnits": "Afficher aussi les unités occupées",
+		"showAllUnitsHint": "Seules les unités vacantes sont affichées par défaut. Incluez les autres pour planifier à l'avance ou ajouter un bail passé.",
+		"datesTakenHint": "Les dates grisées sont couvertes par un autre bail de cette unité.",
 		"terminateReason": "Motif de la résiliation",
 		"forceDeleteTitle": "Supprimer le bail et tous ses enregistrements ?",
 		"forceDeleteIntro": "Cette action supprimera définitivement :",
@@ -159,6 +166,7 @@
 		"title": "Calendrier",
 		"prevPeriod": "Précédent",
 		"nextPeriod": "Suivant",
+		"selectOwner": "Tous les propriétaires",
 		"selectProperty": "Toutes les propriétés",
 		"unit": "Logement"
 	},
@@ -209,7 +217,7 @@
 		}
 	},
 	"rent": {
-		"periodStart": "Début de période",
+		"period": "Période",
 		"received": "Reçu",
 		"amount": "Montant",
 		"date": "Payé le",

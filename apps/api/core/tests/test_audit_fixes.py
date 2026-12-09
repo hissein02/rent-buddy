@@ -220,7 +220,7 @@ def test_ended_leases_stay_visible_in_the_schedule(client):
     lease = make_lease(end_date=FIRST - timedelta(days=1))
     data = client.get(f"{API}/reports/payment-schedule/").data
     periods = data["properties"][0]["units"][0]["periods"]
-    assert data["properties"][0]["units"][0]["lease_id"] == lease.pk
+    assert {p["lease_id"] for p in periods} == {lease.pk}
     assert sum(p["invoice_id"] is not None for p in periods) == 3
     assert not any(p["status"] == "future" for p in periods)
 

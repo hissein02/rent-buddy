@@ -16,36 +16,77 @@
 	import Segmented from '$lib/ui/Segmented.svelte';
 	import { leaseTone } from '$lib/ui/tones';
 	import { CURRENCIES } from '$lib/utils/currencies';
-	import { formatCurrency, formatDate } from '$lib/utils/format';
+	import { formatCurrency, formatDate, today } from '$lib/utils/format';
 
 	let units = $state.raw<Unit[]>([]);
 	let tenants = $state.raw<Tenant[]>([]);
-	let status = $state('');
+	let allLeases = $state.raw<Lease[]>([]);
+	let status = $state('active');
 
 	async function loadOptions() {
-		const [u, x] = await Promise.all([
+		const [u, x, l] = await Promise.all([
 			api.units.list('page_size=1000'),
-			api.tenants.list('page_size=1000')
+			api.tenants.list('page_size=1000'),
+			api.leases.list('page_size=1000')
 		]);
 		units = u.results;
 		tenants = x.results;
+		allLeases = l.results;
+	}
+
+	/** Leases of one unit, other than `except`, in start order. */
+	function leasesOf(unit: unknown, except?: number) {
+		return allLeases
+			.filter((l) => String(l.unit) === String(unit) && l.id !== except)
+			.sort((a, b) => a.start_date.localeCompare(b.start_date));
+	}
+
+	/**
+	 * Dates a lease on this unit cannot use: those covered by another lease, and,
+	 * for an end date, anything before the start or from the next lease onwards.
+	 */
+	function unavailable(unit: unknown, start?: string, except?: number) {
+		const others = leasesOf(unit, except);
+		const next = start ? others.find((l) => l.start_date > start) : undefined;
+		return (date: string) =>
+			(start !== undefined && date < start) ||
+			(next !== undefined && date >= next.start_date) ||
+			others.some((l) => l.start_date <= date && (!l.end_date || date <= l.end_date));
 	}
 	onMount(loadOptions);
 
-	const statuses = ['active', 'draft', 'expired', 'terminated'];
-	const statusName = (l: Lease) => $t(`status.lease.${l.status}`);
+	const statuses = ['active', 'future', 'expired', 'terminated'];
+	// A lease that has not started yet is active in the data but shown as future.
+	const phase = (l: Lease) =>
+		l.status === 'active' && l.start_date > today() ? 'future' : l.status;
+	const leaseFilter = (s: string) =>
+		s === 'future'
+			? 'status=active&upcoming=true'
+			: s === 'active'
+				? 'status=active&upcoming=false'
+				: s
+					? `status=${s}`
+					: '';
+	const statusName = (l: Lease) => $t(`status.lease.${phase(l)}`);
 	const rent = (l: Lease) => formatCurrency(l.rent_unit_price, l.currency);
 
 	const createFields = $derived<Field[]>([
+		{
+			key: 'show_all_units',
+			label: $t('leases.showAllUnits'),
+			hint: $t('leases.showAllUnitsHint'),
+			type: 'toggle'
+		},
 		{
 			key: 'unit',
 			label: $t('leases.unit'),
 			type: 'select',
 			required: true,
 			placeholder: $t('leases.selectUnit'),
-			options: units
-				.filter((u) => !u.is_occupied)
-				.map((u) => ({ value: u.id, label: `${u.property_name} · ${u.name}` }))
+			optionsFor: (v) =>
+				units
+					.filter((u) => v.show_all_units || !u.is_occupied)
+					.map((u) => ({ value: u.id, label: `${u.property_name} · ${u.name}` }))
 		},
 		{
 			key: 'tenant',
@@ -61,9 +102,17 @@
 			type: 'date',
 			required: true,
 			half: true,
-			hint: $t('rent.startDateHint')
+			hint: $t('rent.startDateHint'),
+			unavailable: (v) => unavailable(v.unit)
 		},
-		{ key: 'end_date', label: $t('leases.endDate'), type: 'date', half: true },
+		{
+			key: 'end_date',
+			label: $t('leases.endDate'),
+			type: 'date',
+			half: true,
+			hint: $t('leases.datesTakenHint'),
+			unavailable: (v) => unavailable(v.unit, v.start_date || undefined)
+		},
 		{
 			key: 'rent_unit_price',
 			label: $t('leases.rentAmount'),
@@ -81,8 +130,14 @@
 		{ key: 'currency', label: $t('common.currency'), type: 'select', options: CURRENCIES }
 	]);
 
-	const editFields: Field[] = $derived([
-		{ key: 'end_date', label: $t('leases.endDate'), type: 'date', half: true },
+	const editFields = (l: Lease): Field[] => [
+		{
+			key: 'end_date',
+			label: $t('leases.endDate'),
+			type: 'date',
+			half: true,
+			unavailable: () => unavailable(l.unit, l.start_date, l.id)
+		},
 		{
 			key: 'rent_unit_price',
 			label: $t('leases.rentAmount'),
@@ -90,10 +145,11 @@
 			required: true,
 			half: true
 		}
-	]);
+	];
 
 	async function create(v: Values) {
-		const lease = await api.leases.create({ ...v, end_date: v.end_date || null });
+		const { show_all_units: _, ...data } = v;
+		const lease = await api.leases.create({ ...data, end_date: v.end_date || null });
 		// Activate at once, so it shows up in the payment schedule.
 		try {
 			await api.leases.activate(lease.id);
@@ -155,14 +211,14 @@
 			id: 'status',
 			header: $t('common.status'),
 			value: statusName,
-			tone: (l) => leaseTone[l.status]
+			tone: (l) => leaseTone[phase(l)]
 		}
 	]);
 	const compact = $derived<Compact<Lease>>({
 		title: (l) => l.tenant_name,
 		subtitle: (l) => l.unit_name,
 		trailing: rent,
-		badge: (l) => ({ label: statusName(l), tone: leaseTone[l.status] })
+		badge: (l) => ({ label: statusName(l), tone: leaseTone[phase(l)] })
 	});
 </script>
 
@@ -170,13 +226,14 @@
 	title={$t('leases.title')}
 	icon={FileText}
 	emptyText={$t('leases.noLeases')}
-	filter={status ? `status=${status}` : ''}
+	filter={leaseFilter(status)}
 	{columns}
 	{compact}
 	load={(params) => api.leases.list(params.toString())}
 	createLabel={$t('leases.addLease')}
 	{createFields}
 	blank={() => ({
+		show_all_units: false,
 		unit: '',
 		tenant: '',
 		start_date: '',
@@ -188,7 +245,7 @@
 	{create}
 	editTitle={(l) => l.tenant_name}
 	editSubtitle={(l) => l.unit_name}
-	editFields={(l) => (l.status === 'terminated' ? [] : editFields)}
+	editFields={(l) => (l.status === 'terminated' ? [] : editFields(l))}
 	toForm={(l) => ({ end_date: l.end_date ?? '', rent_unit_price: Number(l.rent_unit_price) })}
 	update={(l, v) => api.leases.update(l.id, { ...v, end_date: v.end_date || null })}
 	canUpdate={(l) => l.status !== 'terminated'}
@@ -201,8 +258,8 @@
 			bind:value={status}
 			label={$t('common.status')}
 			options={[
-				{ value: '', label: $t('common.all') },
-				...statuses.map((s) => ({ value: s, label: $t(`status.lease.${s}`) }))
+				...statuses.map((s) => ({ value: s, label: $t(`status.lease.${s}`) })),
+				{ value: '', label: $t('common.all') }
 			]}
 		/>
 	{/snippet}
@@ -210,7 +267,7 @@
 		<dl class="card rows mb-4 text-sm">
 			<div class="flex justify-between px-4 py-3">
 				<dt class="text-muted">{$t('common.status')}</dt>
-				<dd><Badge label={statusName(lease)} tone={leaseTone[lease.status]} /></dd>
+				<dd><Badge label={statusName(lease)} tone={leaseTone[phase(lease)]} /></dd>
 			</div>
 			<div class="flex justify-between px-4 py-3">
 				<dt class="text-muted">{$t('leases.startDate')}</dt>

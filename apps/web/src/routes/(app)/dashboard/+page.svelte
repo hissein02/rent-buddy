@@ -69,7 +69,8 @@
 		rent = {
 			title: row.tenant,
 			subtitle: `${row.property} · ${row.unit}`,
-			period_start: row.due_date,
+			period_start: row.period_start,
+			period_end: row.period_end,
 			invoice_id: row.invoice_id,
 			amount: Number(row.amount),
 			paid: Number(row.paid),
