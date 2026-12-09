@@ -4,6 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
+from attachments.flags import annotate_files
 from core.mixins import AuditedDestroyMixin
 from core.permissions import IsAdminRole
 from core.scoping import is_standard, scope_leases, scope_tenants
@@ -37,7 +38,7 @@ class TenantViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     standard_access = True
 
     def get_queryset(self):
-        return scope_tenants(super().get_queryset(), self.request.user)
+        return scope_tenants(annotate_files(super().get_queryset(), "tenant"), self.request.user)
 
     def check_object_permissions(self, request, obj):
         super().check_object_permissions(request, obj)
@@ -63,7 +64,7 @@ class LeaseViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     standard_access = True
 
     def get_queryset(self):
-        return scope_leases(super().get_queryset(), self.request.user)
+        return scope_leases(annotate_files(super().get_queryset(), "lease"), self.request.user)
 
     def list(self, request, *args, **kwargs):
         # Close what ended since the scheduled job last ran, so the list is current.

@@ -6,6 +6,7 @@
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api/client';
 	import type { Lease, Tenant, Unit } from '$lib/api/types';
+	import FilesPanel from '$lib/components/FilesPanel.svelte';
 	import LeaseActions from '$lib/components/LeaseActions.svelte';
 	import NotesPanel from '$lib/components/NotesPanel.svelte';
 	import ResourcePage from '$lib/components/ResourcePage.svelte';
@@ -183,7 +184,12 @@
 	}
 
 	const columns = $derived<Column<Lease>[]>([
-		{ id: 'tenant', header: $t('leases.tenant'), value: (l) => l.tenant_name },
+		{
+			id: 'tenant',
+			header: $t('leases.tenant'),
+			value: (l) => l.tenant_name,
+			attached: (l) => l.has_files
+		},
 		{ id: 'unit', header: $t('leases.unit'), value: (l) => l.unit_name },
 		{
 			id: 'start',
@@ -216,6 +222,7 @@
 	]);
 	const compact = $derived<Compact<Lease>>({
 		title: (l) => l.tenant_name,
+		attached: (l) => l.has_files,
 		subtitle: (l) => l.unit_name,
 		trailing: rent,
 		badge: (l) => ({ label: statusName(l), tone: leaseTone[phase(l)] })
@@ -291,6 +298,7 @@
 					await loadOptions();
 				}}
 			/>
+			<FilesPanel of="lease" id={lease.id} />
 			<NotesPanel lease={lease.id} />
 		{/key}
 	{/snippet}

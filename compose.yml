@@ -36,6 +36,7 @@ services:
     volumes:
       - ./apps/api:/app
       - media_files:/app/media # uploaded logo
+      - private_files:/app/private # files attached to leases and payments
     ports:
       - "8000:8000"
     depends_on:
@@ -60,3 +61,4 @@ services:
 volumes:
   postgres_data:
   media_files:
+  private_files:

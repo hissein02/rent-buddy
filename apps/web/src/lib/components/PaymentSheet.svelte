@@ -16,6 +16,7 @@
 	import { t } from 'svelte-i18n';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api/client';
+	import FilesPanel from '$lib/components/FilesPanel.svelte';
 	import { confirmAction } from '$lib/ui/confirm.svelte';
 	import DateField from '$lib/ui/DateField.svelte';
 	import NumberField from '$lib/ui/NumberField.svelte';
@@ -31,6 +32,8 @@
 	let date = $state(today());
 	let method = $state('cash');
 	let notes = $state('');
+	let pending = $state.raw<File[]>([]);
+	let fileInput = $state<HTMLInputElement>();
 	let saving = $state(false);
 	let error = $state('');
 	// Kept while the sheet animates out.
@@ -46,6 +49,8 @@
 		amount = String(rent.amount - rent.paid);
 		date = today();
 		notes = '';
+		pending = [];
+		if (fileInput) fileInput.value = '';
 		error = '';
 	});
 
@@ -70,23 +75,35 @@
 		const target = shown.invoice_id
 			? { invoice_id: shown.invoice_id }
 			: { lease_id: shown.lease_id, period_start: shown.period_start };
-		run(
-			() =>
-				api.rent.markPaid({
-					...target,
-					amount,
-					payment_date: date,
-					payment_method: method,
-					notes: notes.trim()
-				}),
-			$t('ui.paymentRecorded')
-		);
+		run(async () => {
+			const { invoice_id } = await api.rent.markPaid({
+				...target,
+				amount,
+				payment_date: date,
+				payment_method: method,
+				notes: notes.trim()
+			});
+			// The payment is recorded either way; a refused file is reported, not fatal.
+			for (const file of pending) {
+				try {
+					await api.attachments.upload(file, { invoice: invoice_id });
+				} catch (e) {
+					toast.error(`${file.name}: ${e instanceof Error ? e.message : String(e)}`);
+				}
+			}
+		}, $t('ui.paymentRecorded'));
 	}
 
 	async function undo() {
 		const id = shown?.invoice_id;
 		if (!id) return;
-		if (await confirmAction({ title: $t('rent.undoConfirm'), action: $t('rent.undo') }))
+		if (
+			await confirmAction({
+				title: $t('rent.undoConfirm'),
+				message: $t('rent.undoMessage'),
+				action: $t('rent.undo')
+			})
+		)
 			run(() => api.rent.undo(id), $t('ui.paymentUndone'));
 	}
 </script>
@@ -145,9 +162,27 @@
 					<textarea id="pay-notes" class="input" rows="2" maxlength="1000" bind:value={notes}
 					></textarea>
 				</div>
+				<div class="col-span-2">
+					<label class="label" for="pay-files">
+						{$t('files.title')}
+						<span class="font-normal text-muted">({$t('common.optional')})</span>
+					</label>
+					<input
+						id="pay-files"
+						bind:this={fileInput}
+						type="file"
+						multiple
+						class="input !h-auto py-1.5"
+						accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.doc,.docx,.xls,.xlsx,.csv,.txt"
+						onchange={(e) => (pending = [...(e.currentTarget.files ?? [])])}
+					/>
+				</div>
 			</form>
 		{/if}
 		{#if error}<p role="alert" class="mt-3 text-sm text-bad">{error}</p>{/if}
+		{#if shown.invoice_id && shown.paid > 0}
+			{#key shown.invoice_id}<FilesPanel of="invoice" id={shown.invoice_id} />{/key}
+		{/if}
 		{#if shown.paid > 0}
 			<button class="btn-danger-plain -ml-2 mt-6" onclick={undo} disabled={saving}>
 				{$t('rent.undo')}

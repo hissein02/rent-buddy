@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from attachments.flags import has_files
 from core.scoping import ScopedRelationsMixin, scope_owners, scope_properties
 
 from .models import Owner, Property, Unit
@@ -44,6 +45,7 @@ class PropertySerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     owner_name = serializers.CharField(source="owner.display_name", read_only=True)
     full_address = serializers.ReadOnlyField()
     unit_count = serializers.SerializerMethodField()
+    has_files = serializers.SerializerMethodField()
 
     class Meta:
         model = Property
@@ -61,10 +63,14 @@ class PropertySerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "full_address",
             "description",
             "unit_count",
+            "has_files",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_has_files(self, obj):
+        return has_files(obj)
 
     def get_unit_count(self, obj):
         return obj.units.filter(is_active=True).count()
@@ -75,6 +81,7 @@ class UnitSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
 
     property_name = serializers.CharField(source="building.name", read_only=True)
     is_occupied = serializers.ReadOnlyField()
+    has_files = serializers.SerializerMethodField()
 
     class Meta:
         model = Unit
@@ -89,7 +96,11 @@ class UnitSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "description",
             "is_active",
             "is_occupied",
+            "has_files",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_has_files(self, obj):
+        return has_files(obj)

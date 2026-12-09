@@ -160,7 +160,7 @@
 		"recordedBy": "Recorded by",
 		"none": "No payments recorded yet.",
 		"upTo": "Up to {amount} for this period.",
-		"deleteMessage": "The payment is removed and the rent for {month} is owed again."
+		"deleteMessage": "The payment is removed and the rent for {month} is owed again. Files attached to it are deleted too."
 	},
 	"schedule": {
 		"title": "Schedule",
@@ -200,6 +200,17 @@
 		"allocation_one": "allocation",
 		"allocation_other": "allocations"
 	},
+	"files": {
+		"title": "Files",
+		"add": "Add file",
+		"hint": "PDF, images (iPhone photos become JPEG), Word, Excel, CSV or text, up to 10 MB.",
+		"empty": "No files yet.",
+		"preview": "File preview",
+		"loading": "Loading…",
+		"view": "Preview",
+		"download": "Download",
+		"deleteTitle": "Delete this file?"
+	},
 	"notes": {
 		"title": "Notes",
 		"add": "Add note",
@@ -224,6 +235,7 @@
 		"method": "Method",
 		"undo": "Undo payment",
 		"undoConfirm": "Undo the payment for this period?",
+		"undoMessage": "Files attached to the payment are deleted too.",
 		"collectedThisMonth": "Collected this month",
 		"outOf": "out of",
 		"occupancy": "Units occupied",

@@ -160,7 +160,7 @@
 		"recordedBy": "Saisi par",
 		"none": "Aucun paiement enregistré.",
 		"upTo": "Jusqu'à {amount} pour cette période.",
-		"deleteMessage": "Le paiement est supprimé et le loyer de {month} redevient dû."
+		"deleteMessage": "Le paiement est supprimé et le loyer de {month} redevient dû. Les fichiers joints sont supprimés aussi."
 	},
 	"schedule": {
 		"title": "Calendrier",
@@ -200,6 +200,17 @@
 		"allocation_one": "affectation",
 		"allocation_other": "affectations"
 	},
+	"files": {
+		"title": "Fichiers",
+		"add": "Ajouter un fichier",
+		"hint": "PDF, images (les photos iPhone deviennent des JPEG), Word, Excel, CSV ou texte, 10 Mo maximum.",
+		"empty": "Aucun fichier pour le moment.",
+		"preview": "Aperçu du fichier",
+		"loading": "Chargement…",
+		"view": "Aperçu",
+		"download": "Télécharger",
+		"deleteTitle": "Supprimer ce fichier ?"
+	},
 	"notes": {
 		"title": "Notes",
 		"add": "Ajouter",
@@ -224,6 +235,7 @@
 		"method": "Mode",
 		"undo": "Annuler le paiement",
 		"undoConfirm": "Annuler le paiement de cette période ?",
+		"undoMessage": "Les fichiers joints au paiement sont supprimés aussi.",
 		"collectedThisMonth": "Encaissé ce mois",
 		"outOf": "sur",
 		"occupancy": "Lots occupés",

@@ -5,6 +5,7 @@
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type { Owner, Property } from '$lib/api/types';
+	import FilesPanel from '$lib/components/FilesPanel.svelte';
 	import NotesPanel from '$lib/components/NotesPanel.svelte';
 	import ResourcePage from '$lib/components/ResourcePage.svelte';
 	import type { Field } from '$lib/ui/forms';
@@ -39,7 +40,13 @@
 	]);
 
 	const columns = $derived<Column<Property>[]>([
-		{ id: 'name', header: $t('common.name'), value: (p) => p.name, sort: 'name' },
+		{
+			id: 'name',
+			header: $t('common.name'),
+			value: (p) => p.name,
+			sort: 'name',
+			attached: (p) => p.has_files
+		},
 		{ id: 'owner', header: $t('properties.owner'), value: (p) => p.owner_name },
 		{ id: 'type', header: $t('common.type'), value: typeName },
 		{ id: 'city', header: $t('properties.city'), value: (p) => p.city, sort: 'city' },
@@ -52,6 +59,7 @@
 	]);
 	const compact = $derived<Compact<Property>>({
 		title: (p) => p.name,
+		attached: (p) => p.has_files,
 		subtitle: (p) => `${p.city} · ${p.owner_name}`,
 		trailing: (p) => `${p.unit_count} ${$t('properties.units').toLowerCase()}`
 	});
@@ -85,6 +93,7 @@
 	remove={(p) => api.properties.delete(p.id)}
 >
 	{#snippet extra(property)}
+		{#key property.id}<FilesPanel of="property" id={property.id} />{/key}
 		<NotesPanel property={property.id} />
 	{/snippet}
 </ResourcePage>

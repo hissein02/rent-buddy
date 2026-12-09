@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { CalendarDays, ChevronLeft, ChevronRight } from '@lucide/svelte';
+	import { CalendarDays, ChevronLeft, ChevronRight, Paperclip } from '@lucide/svelte';
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type {
@@ -218,9 +218,18 @@
 													`rent.status.${period.status}`
 												)}"
 											>
-												<span class="block truncate text-xs font-semibold"
-													>{$t(`rent.status.${period.status}`)}</span
-												>
+												<span class="flex items-center justify-between gap-1">
+													<span class="truncate text-xs font-semibold"
+														>{$t(`rent.status.${period.status}`)}</span
+													>
+													{#if period.has_files}
+														<Paperclip
+															size={12}
+															class="shrink-0 opacity-70"
+															aria-label={$t('files.title')}
+														/>
+													{/if}
+												</span>
 												<span class="block text-xs tabular-nums"
 													>{formatNumber(period.amount ?? 0)}</span
 												>
@@ -263,7 +272,12 @@
 						<button class="row" onclick={() => open(period, unit, prop)}>
 							<span class="min-w-0 flex-1">
 								<span class="block truncate font-medium">{unit.unit_name}</span>
-								<span class="block truncate text-[13px] text-muted">{period.tenant_name}</span>
+								<span class="block truncate text-[13px] text-muted">
+									{period.tenant_name}
+									{#if period.has_files}
+										<Paperclip size={12} class="ml-1 inline" aria-label={$t('files.title')} />
+									{/if}
+								</span>
 							</span>
 							<span class="flex shrink-0 flex-col items-end gap-1">
 								<span class="text-sm tabular-nums"

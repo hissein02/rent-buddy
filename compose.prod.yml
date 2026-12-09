@@ -38,6 +38,7 @@ services:
     volumes:
       - static_files:/app/staticfiles
       - media_files:/app/media
+      - private_files:/app/private
     depends_on:
       db:
         condition: service_healthy
@@ -90,4 +91,5 @@ volumes:
   postgres_data:
   static_files:
   media_files:
+  private_files:
   caddy_data:

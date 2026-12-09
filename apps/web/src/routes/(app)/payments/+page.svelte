@@ -3,6 +3,7 @@
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type { RecordedPayment } from '$lib/api/types';
+	import FilesPanel from '$lib/components/FilesPanel.svelte';
 	import ResourcePage from '$lib/components/ResourcePage.svelte';
 	import type { Field, Values } from '$lib/ui/forms';
 	import type { Column, Compact } from '$lib/ui/table';
@@ -23,7 +24,12 @@
 			sort: 'payment_date',
 			nowrap: true
 		},
-		{ id: 'tenant', header: $t('leases.tenant'), value: (p) => p.tenant },
+		{
+			id: 'tenant',
+			header: $t('leases.tenant'),
+			value: (p) => p.tenant,
+			attached: (p) => p.has_files
+		},
 		{ id: 'unit', header: $t('leases.unit'), value: (p) => `${p.property} · ${p.unit}` },
 		{ id: 'month', header: $t('payments.rentFor'), value: months },
 		{ id: 'method', header: $t('rent.method'), value: method },
@@ -38,6 +44,7 @@
 	]);
 	const compact = $derived<Compact<RecordedPayment>>({
 		title: (p) => p.tenant,
+		attached: (p) => p.has_files,
 		subtitle: (p) => `${formatDate(p.payment_date)} · ${p.unit} · ${method(p)}`,
 		trailing: amount
 	});
@@ -111,5 +118,8 @@
 				</dd>
 			</div>
 		</dl>
+	{/snippet}
+	{#snippet extra(payment)}
+		{#key payment.id}<FilesPanel of="payment" id={payment.id} />{/key}
 	{/snippet}
 </ResourcePage>

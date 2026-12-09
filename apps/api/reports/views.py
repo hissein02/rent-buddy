@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from attachments.flags import annotate_files
 from billing.models import Invoice, InvoiceStatus, Payment, PaymentStatus
 from billing.services.invoice_service import generate_due_invoices_for_all_active_leases
 from billing.services.rent_service import (
@@ -302,7 +303,7 @@ class RecordedPaymentViewSet(
             .select_related("lease__tenant", "lease__unit__building", "created_by")
             .prefetch_related("allocations__invoice")
         )
-        return scope_invoices(payments, self.request.user)
+        return scope_invoices(annotate_files(payments, "payment"), self.request.user)
 
     def perform_update(self, serializer):
         update_payment(serializer.instance, serializer.validated_data, self.request.user)

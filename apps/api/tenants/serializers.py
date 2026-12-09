@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from attachments.flags import has_files
 from core.money import WholeAmountField
 from core.scoping import ScopedRelationsMixin, scope_tenants, scope_units
 
@@ -11,6 +12,7 @@ class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     hidden_from_standard = ("notes",)
 
     display_name = serializers.ReadOnlyField()
+    has_files = serializers.SerializerMethodField()
 
     class Meta:
         model = Tenant
@@ -26,10 +28,14 @@ class TenantSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "address",
             "notes",
             "display_name",
+            "has_files",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_has_files(self, tenant):
+        return has_files(tenant)
 
     def create(self, validated_data):
         validated_data["created_by"] = self.context["request"].user
@@ -43,6 +49,7 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
     rent_unit_price = WholeAmountField(min_value=0)
     tenant_name = serializers.CharField(source="tenant.display_name", read_only=True)
     unit_name = serializers.CharField(source="unit.__str__", read_only=True)
+    has_files = serializers.SerializerMethodField()
 
     class Meta:
         model = Lease
@@ -53,6 +60,7 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "tenant",
             "tenant_name",
             "status",
+            "has_files",
             "start_date",
             "end_date",
             "rent_unit_price",
@@ -64,6 +72,9 @@ class LeaseSerializer(ScopedRelationsMixin, serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "status", "created_by", "created_at", "updated_at"]
+
+    def get_has_files(self, lease):
+        return has_files(lease)
 
     def validate(self, attrs):
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))

@@ -5,6 +5,7 @@
 	import { t } from 'svelte-i18n';
 	import { api } from '$lib/api/client';
 	import type { Property, Unit } from '$lib/api/types';
+	import FilesPanel from '$lib/components/FilesPanel.svelte';
 	import ResourcePage from '$lib/components/ResourcePage.svelte';
 	import type { Field, Values } from '$lib/ui/forms';
 
@@ -45,7 +46,13 @@
 	});
 
 	const columns = $derived<Column<Unit>[]>([
-		{ id: 'name', header: $t('common.name'), value: (u) => u.name, sort: 'name' },
+		{
+			id: 'name',
+			header: $t('common.name'),
+			value: (u) => u.name,
+			sort: 'name',
+			attached: (u) => u.has_files
+		},
 		{
 			id: 'property',
 			header: $t('units.property'),
@@ -57,6 +64,7 @@
 	]);
 	const compact = $derived<Compact<Unit>>({
 		title: (u) => u.name,
+		attached: (u) => u.has_files,
 		subtitle: (u) => `${u.property_name} · ${typeName(u)}`,
 		badge: (u) => ({ label: status(u), tone: tone(u) })
 	});
@@ -92,4 +100,8 @@
 	})}
 	update={(u, v) => api.units.update(u.id, payload(v))}
 	remove={(u) => api.units.delete(u.id)}
-/>
+>
+	{#snippet extra(unit)}
+		{#key unit.id}<FilesPanel of="unit" id={unit.id} />{/key}
+	{/snippet}
+</ResourcePage>

@@ -19,4 +19,5 @@ urlpatterns = [
     path("", include("reports.urls")),
     path("", include("settings_app.urls")),
     path("", include("notes.urls")),
+    path("", include("attachments.urls")),
 ]

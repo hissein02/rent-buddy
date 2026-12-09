@@ -5,7 +5,8 @@
 		type ColumnDef,
 		type SortingState
 	} from '@tanstack/table-core';
-	import { ArrowDown, ArrowUp, ChevronRight } from '@lucide/svelte';
+	import { ArrowDown, ArrowUp, ChevronRight, Paperclip } from '@lucide/svelte';
+	import { t } from 'svelte-i18n';
 	import Badge from './Badge.svelte';
 	import type { Column, Compact } from './table';
 
@@ -120,6 +121,13 @@
 							<Badge label={column.value(row.original)} tone={column.tone(row.original)} />
 						{:else}
 							{column.value(row.original)}
+							{#if column.attached?.(row.original)}
+								<Paperclip
+									size={13}
+									class="ml-1 inline text-muted"
+									aria-label={$t('files.title')}
+								/>
+							{/if}
 						{/if}
 					</td>
 				{/each}
@@ -134,7 +142,12 @@
 		<li>
 			<button class="row" onclick={() => onselect(row)}>
 				<span class="min-w-0 flex-1">
-					<span class="block truncate font-medium">{compact.title(row)}</span>
+					<span class="block truncate font-medium"
+						>{compact.title(row)}
+						{#if compact.attached?.(row)}
+							<Paperclip size={13} class="ml-1 inline text-muted" aria-label={$t('files.title')} />
+						{/if}</span
+					>
 					<span class="block truncate text-[13px] text-muted">{compact.subtitle(row)}</span>
 				</span>
 				<span class="flex shrink-0 flex-col items-end gap-1">

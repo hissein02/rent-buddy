@@ -121,6 +121,9 @@ async function apiFetch<T = unknown>(
 	}
 
 	if (res.status === 204) return undefined as T;
+	// A file (download or preview) rather than JSON. The content type is readable
+	// across origins; Content-Disposition is not unless the server exposes it.
+	if (!res.headers.get('Content-Type')?.includes('json')) return res.blob() as T;
 
 	return res.json() as Promise<T>;
 }
@@ -335,7 +338,7 @@ export const api = {
 
 	rent: {
 		markPaid: (data: unknown) =>
-			apiFetch('/reports/payment-schedule/mark-paid/', {
+			apiFetch<{ invoice_id: number }>('/reports/payment-schedule/mark-paid/', {
 				method: 'POST',
 				body: JSON.stringify(data)
 			}),
@@ -356,6 +359,20 @@ export const api = {
 				body: JSON.stringify(data)
 			}),
 		delete: (id: number) => apiFetch(`/notes/${id}/`, { method: 'DELETE' })
+	},
+
+	attachments: {
+		list: (params = '') =>
+			apiFetch<PaginatedResponse<import('./types').Attachment>>(`/attachments/?${params}`),
+		upload: (file: File, target: Record<string, number>) => {
+			const body = new FormData();
+			body.append('file', file);
+			for (const [key, id] of Object.entries(target)) body.append(key, String(id));
+			return apiFetch<import('./types').Attachment>('/attachments/', { method: 'POST', body });
+		},
+		preview: (id: number) => apiFetch<Blob>(`/attachments/${id}/preview/`),
+		download: (id: number) => apiFetch<Blob>(`/attachments/${id}/download/`),
+		delete: (id: number) => apiFetch(`/attachments/${id}/`, { method: 'DELETE' })
 	}
 };
 

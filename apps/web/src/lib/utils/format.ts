@@ -41,6 +41,12 @@ export function formatCurrency(amount: string | number, currency: string): strin
 }
 
 /** The same figure without its currency, where space is tight. */
+/** A file size in a form people read: 340 KB, 2.1 MB. */
+export function formatSize(bytes: number): string {
+	if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 export function formatNumber(amount: string | number): string {
 	return localised(new Intl.NumberFormat(intlLocale(), { useGrouping: true }), whole(amount));
 }

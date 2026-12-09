@@ -28,6 +28,10 @@ def scope_leases(qs, user):
     return qs.filter(unit__building__owner__account=user) if is_standard(user) else qs
 
 
+def scope_payments(qs, user):
+    return qs.filter(lease__unit__building__owner__account=user) if is_standard(user) else qs
+
+
 def scope_invoices(qs, user):
     return qs.filter(lease__unit__building__owner__account=user) if is_standard(user) else qs
 

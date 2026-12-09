@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from attachments.flags import has_files
 from billing.models import Payment, PaymentMethod
 from billing.services.rent_service import amount_ceiling
 from core.money import WholeAmountField
@@ -42,6 +43,7 @@ class RecordedPaymentSerializer(serializers.ModelSerializer):
     property = serializers.CharField(source="lease.unit.building.name", read_only=True)
     recorded_by = serializers.CharField(source="created_by.username", read_only=True)
     periods = serializers.SerializerMethodField()
+    has_files = serializers.SerializerMethodField()
     max_amount = serializers.SerializerMethodField()
 
     class Meta:
@@ -57,6 +59,7 @@ class RecordedPaymentSerializer(serializers.ModelSerializer):
             "unit",
             "property",
             "periods",
+            "has_files",
             "max_amount",
             "recorded_by",
             "created_at",
@@ -71,6 +74,9 @@ class RecordedPaymentSerializer(serializers.ModelSerializer):
             (a.invoice for a in payment.allocations.all()), key=lambda i: i.period_start
         )
         return [{"start": str(i.period_start), "end": str(i.period_end)} for i in invoices]
+
+    def get_has_files(self, payment):
+        return has_files(payment)
 
     def get_max_amount(self, payment):
         ceiling = amount_ceiling(payment)

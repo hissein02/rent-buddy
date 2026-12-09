@@ -9,6 +9,8 @@ export type Column<T> = {
 	align?: 'right';
 	nowrap?: boolean;
 	tone?: (row: T) => Tone;
+	/** Shows a paperclip beside the value when true. */
+	attached?: (row: T) => boolean;
 };
 
 /** How a row reads on a phone, where there is no room for columns. */
@@ -17,4 +19,5 @@ export type Compact<T> = {
 	subtitle: (row: T) => string;
 	trailing?: (row: T) => string;
 	badge?: (row: T) => { label: string; tone: Tone } | null;
+	attached?: (row: T) => boolean;
 };

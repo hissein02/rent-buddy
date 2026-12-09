@@ -7,7 +7,7 @@ from django.db.models import Q
 
 from dateutil.relativedelta import relativedelta
 
-from billing.models import Invoice, InvoiceStatus
+from billing.models import Allocation, Invoice, InvoiceStatus
 from core.scoping import scope_leases
 from tenants.models import Lease, LeaseStatus
 from tenants.services import following_period_start
@@ -82,6 +82,13 @@ def compute_payment_schedule(
         for invoice in recorded.filter(lease__in=leases)
     }
 
+    # Rent periods whose payments have files, for the paperclip.
+    with_files = set(
+        Allocation.objects.filter(
+            invoice__in=[i.pk for i in by_month.values()], payment__attachments__isnull=False
+        ).values_list("invoice_id", flat=True)
+    )
+
     properties: dict[int, dict] = {}
     for lease in leases:
         building = lease.unit.building
@@ -116,6 +123,7 @@ def compute_payment_schedule(
                     "amount": str(Decimal(amount)),
                     "paid": paid,
                     "invoice_id": invoice.id if invoice else None,
+                    "has_files": bool(invoice and invoice.id in with_files),
                     "period_start": period_start.isoformat(),
                     "period_end": period_end.isoformat(),
                     "lease_id": lease.id,

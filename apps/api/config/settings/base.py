@@ -40,6 +40,7 @@ LOCAL_APPS = [
     "reports",
     "settings_app",
     "notes",
+    "attachments",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -99,6 +100,14 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Files kept with leases and payments. Not under MEDIA_ROOT: that folder is served
+# to anyone, these are only handed out by the API to signed-in users.
+PRIVATE_FILES_ROOT = BASE_DIR / "private"
+ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+ATTACHMENT_EXTENSIONS = {
+    "pdf", "png", "jpg", "jpeg", "webp", "heic", "heif", "doc", "docx", "xls", "xlsx", "csv", "txt",
+}  # fmt: skip
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

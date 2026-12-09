@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from attachments.flags import annotate_files
 from core.mixins import AuditedDestroyMixin
 from core.models import SYSTEM_USERNAME, Role
 from core.permissions import IsAdminRole
@@ -95,7 +96,9 @@ class PropertyViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     standard_access = True
 
     def get_queryset(self):
-        return scope_properties(super().get_queryset(), self.request.user)
+        return scope_properties(
+            annotate_files(super().get_queryset(), "property"), self.request.user
+        )
 
 
 class UnitViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
@@ -108,4 +111,4 @@ class UnitViewSet(AuditedDestroyMixin, viewsets.ModelViewSet):
     standard_access = True
 
     def get_queryset(self):
-        return scope_units(super().get_queryset(), self.request.user)
+        return scope_units(annotate_files(super().get_queryset(), "unit"), self.request.user)

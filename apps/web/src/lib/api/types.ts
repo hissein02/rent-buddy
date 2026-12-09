@@ -10,6 +10,7 @@ export interface RecordedPayment {
 	property: string;
 	/** The rent periods the money was applied to, first and last day each. */
 	periods: { start: string; end: string }[];
+	has_files: boolean;
 	/** Null when the amount cannot be edited. */
 	max_amount: string | null;
 	recorded_by: string;
@@ -67,6 +68,7 @@ export interface Owner {
 
 export interface Property {
 	id: number;
+	has_files: boolean;
 	name: string;
 	property_type: string;
 	owner: number;
@@ -84,6 +86,7 @@ export interface Property {
 
 export interface Unit {
 	id: number;
+	has_files: boolean;
 	building: number;
 	property_name: string;
 	name: string;
@@ -98,6 +101,7 @@ export interface Unit {
 
 export interface Tenant {
 	id: number;
+	has_files: boolean;
 	first_name: string;
 	last_name: string;
 	company_name: string;
@@ -118,6 +122,7 @@ export interface Lease {
 	tenant: number;
 	tenant_name: string;
 	status: 'draft' | 'active' | 'expired' | 'terminated';
+	has_files: boolean;
 	start_date: string;
 	end_date: string | null;
 	rent_unit_price: string;
@@ -182,6 +187,7 @@ export interface SchedulePeriod {
 	amount: string | null;
 	paid: string | null;
 	invoice_id: number | null;
+	has_files: boolean;
 	period_start: string;
 	period_end: string;
 	lease_id: number;
@@ -232,6 +238,17 @@ export interface UserUpdatePayload {
 
 // ── Company Info ──
 export type NoteCategory = 'general' | 'maintenance' | 'contract';
+
+export interface Attachment {
+	id: number;
+	name: string;
+	size: number;
+	/** Only PDFs and images can be shown without downloading. */
+	previewable: boolean;
+	author: string;
+	can_delete: boolean;
+	created_at: string;
+}
 
 export interface Note {
 	id: number;
