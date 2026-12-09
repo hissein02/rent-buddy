@@ -32,9 +32,9 @@
 			type: 'select',
 			options: types.map((v) => ({ value: v, label: $t(`properties.${v}`) }))
 		},
-		{ key: 'address_line1', label: $t('properties.addressLine1'), required: true },
+		{ key: 'address_line1', label: $t('properties.addressLine1') },
 		{ key: 'address_line2', label: $t('properties.addressLine2') },
-		{ key: 'city', label: $t('properties.city'), half: true, required: true },
+		{ key: 'city', label: $t('properties.city'), half: true },
 		{ key: 'country', label: $t('properties.country'), half: true },
 		{ key: 'description', label: $t('common.description'), type: 'textarea' }
 	]);
@@ -60,7 +60,7 @@
 	const compact = $derived<Compact<Property>>({
 		title: (p) => p.name,
 		attached: (p) => p.has_files,
-		subtitle: (p) => `${p.city} · ${p.owner_name}`,
+		subtitle: (p) => [p.city, p.owner_name].filter(Boolean).join(' · '),
 		trailing: (p) => `${p.unit_count} ${$t('properties.units').toLowerCase()}`
 	});
 </script>

@@ -53,9 +53,9 @@ class Property(models.Model):
         default=PropertyType.RESIDENTIAL,
     )
     owner = models.ForeignKey(Owner, on_delete=models.PROTECT, related_name="properties")
-    address_line1 = models.CharField(max_length=200)
+    address_line1 = models.CharField(max_length=200, blank=True)
     address_line2 = models.CharField(max_length=200, blank=True)
-    city = models.CharField(max_length=100)
+    city = models.CharField(max_length=100, blank=True)
     country = models.CharField(max_length=100, blank=True)
     postal_code = models.CharField(max_length=20, blank=True)
     description = models.TextField(blank=True)

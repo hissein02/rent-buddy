@@ -38,6 +38,13 @@ class TestPropertyViewSet:
         assert resp.status_code == 200
         assert resp.data["count"] == 2
 
+    def test_address_and_city_are_optional(self, admin_client):
+        resp = admin_client.post(
+            reverse("property-list"), {"name": "Plot", "owner": OwnerFactory().pk}
+        )
+        assert resp.status_code == 201
+        assert resp.data["full_address"] == ""
+
 
 @pytest.mark.django_db
 class TestInactiveUnits:
