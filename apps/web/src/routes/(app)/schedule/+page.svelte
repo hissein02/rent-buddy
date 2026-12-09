@@ -119,7 +119,7 @@
 	{#snippet actions()}
 		{#if owners.length > 1}
 			<Select
-				class="!w-52"
+				class="!w-52 max-w-full"
 				bind:value={owner}
 				label={$t('schedule.selectOwner')}
 				options={[
@@ -130,7 +130,7 @@
 		{/if}
 		{#if shownProperties.length > 1 || property}
 			<Select
-				class="!w-56"
+				class="!w-56 max-w-full"
 				bind:value={property}
 				label={$t('schedule.selectProperty')}
 				options={[
